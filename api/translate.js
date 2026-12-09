@@ -8,7 +8,7 @@ import { fetchAFDList, fetchAFDProduct, productUrlFromItem } from './_utils.js';
 import { sendError } from './_errors.js';
 import { displaySections } from './_translatable.js';
 import { HEADER_STAMP_RE, ISSUED_LINE_RE, isUntranslatable, stripHeaderStamp } from '../docs/js/untranslatable.js';
-import { MODEL, PROVIDER_OPTIONS } from './_model.js';
+import { MODEL, PROVIDER_OPTIONS, logModelCall } from './_model.js';
 // The client parser, imported so verification matches what browsers send.
 // Pure module (relative imports only); shadcn/package.json is type:module.
 import { parseSections } from '../shadcn/src/lib/afd.js';
@@ -1059,6 +1059,7 @@ export default async function handler(req, res) {
             maxOutputTokens: degraded ? DEGRADED_MAX_TOKENS : 2048,
             abortSignal: AbortSignal.timeout(15000),
         });
+        logModelCall(degraded ? 'translate:degraded' : 'translate', result);
 
         // Guarded before it is returned or cached (never blanks non-empty text).
         const translation = sanitizeTranslation(result.text || '', { office: officeCode, issuanceTime: promptIssuanceTime });
