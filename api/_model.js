@@ -37,3 +37,15 @@ export const MODEL = anthropic('claude-haiku-5-5');
 export const PROVIDER_OPTIONS = {
     anthropic: { thinking: { type: 'disabled' } },
 };
+
+// One log line per model call, so tokens and cut-off replies can be counted per
+// endpoint from the function logs. `usage` is logged as the SDK returns it;
+// finishReason 'length' means the reply stopped at maxOutputTokens. Only
+// counts are logged, never the prompt or the reply.
+export function logModelCall(endpoint, result) {
+    console.log('[model]', JSON.stringify({
+        endpoint,
+        finishReason: result?.finishReason ?? null,
+        usage: result?.usage ?? null,
+    }));
+}

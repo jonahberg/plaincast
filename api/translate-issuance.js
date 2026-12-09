@@ -11,7 +11,7 @@ import { annotateZuluTimes, buildSystemPrompt, sanitizeTranslation, stripHeaderS
 import { getSnapshot, putSnapshot } from './_snapshots.js';
 import { sendError } from './_errors.js';
 import { sharedGet, sharedSetReported, translationKey, TRANSLATION_TTL } from './_shared-cache.js';
-import { MODEL, PROVIDER_OPTIONS } from './_model.js';
+import { MODEL, PROVIDER_OPTIONS, logModelCall } from './_model.js';
 import { createColdBudget, overCapacityError, rejectUnknownParams, sendOverCapacity } from './_query-guard.js';
 import { PRETRANSLATE, switchOn } from './_store.js';
 import { storeReusedSection, withReusedSections } from './_section-reuse.js';
@@ -116,6 +116,7 @@ export async function translateSection({ office, issuanceTime, key, text, maxRet
             abortSignal: AbortSignal.timeout(15000),
             ...(maxRetries === undefined ? {} : { maxRetries }),
         });
+        logModelCall('translate-issuance', result);
         if (result.finishReason === 'content-filter') return null;
         // Same output guard as /api/translate, before cache + snapshot.
         const out = sanitizeTranslation((result.text || '').trim(), { office, issuanceTime });

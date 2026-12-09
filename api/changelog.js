@@ -7,7 +7,7 @@ import { OFFICE_NAMES } from '../docs/js/offices.js';
 import { fetchAFDList, fetchAFDProduct, productUrlFromItem } from './_utils.js';
 import { sendError } from './_errors.js';
 import { changelogKey, sharedGet, sharedSetReported, CHANGELOG_TTL } from './_shared-cache.js';
-import { MODEL, PROVIDER_OPTIONS } from './_model.js';
+import { MODEL, PROVIDER_OPTIONS, logModelCall } from './_model.js';
 import { createColdBudget, overCapacityError, rejectUnknownParams, sendOverCapacity } from './_query-guard.js';
 
 // Instance-wide cap on cold model calls per minute (rotating IPs defeat the
@@ -144,6 +144,7 @@ export async function summarizeChange({ office, currentId, currText, prevText, s
         abortSignal: AbortSignal.timeout(15000),
         ...(maxRetries === undefined ? {} : { maxRetries }),
     });
+    logModelCall('changelog', result);
 
     let changelog = (result.text || '').trim();
     let trivial = false;

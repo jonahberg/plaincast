@@ -25,7 +25,7 @@ import {
 import { annotateZuluTimes, sanitizeTranslation } from './translate.js';
 import { sendError } from './_errors.js';
 import { ledeKey, sharedGet, sharedSet, LEDE_TTL } from './_shared-cache.js';
-import { MODEL, PROVIDER_OPTIONS } from './_model.js';
+import { MODEL, PROVIDER_OPTIONS, logModelCall } from './_model.js';
 import { createColdBudget, overCapacityError, rejectUnknownParams, sendOverCapacity } from './_query-guard.js';
 
 // Instance-wide cap on cold model calls per minute (each call counts: a cold
@@ -150,6 +150,7 @@ async function generateDeck(headline, summary) {
             maxOutputTokens: DECK_MAX_TOKENS,
             abortSignal: AbortSignal.timeout(15000),
         });
+        logModelCall('national-lede:deck', result);
         const deck = (result.text || '').trim();
         if (result.finishReason === 'content-filter' || !deck) return null;
         return deck;
@@ -243,6 +244,7 @@ async function generateCopy(body, issued) {
             maxOutputTokens: COPY_MAX_TOKENS,
             abortSignal: AbortSignal.timeout(20000),
         });
+        logModelCall('national-lede:copy', result);
         if (result.finishReason === 'content-filter' || result.finishReason === 'length') return null;
         // The deterministic guard: impossible weekday/date pairs and asides
         // about the source go before anything is cached or returned.
