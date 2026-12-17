@@ -113,17 +113,23 @@ export function validEdition(raw) {
 }
 
 // The office page's URL for a request that still carries the legacy `office`
-// parameter: the same path and query without it (`code` is the rewrite's own
-// parameter, not the visitor's). URLSearchParams encodes every value, so
-// nothing from the query can break the header or change the host.
+// parameter: the same query without it (`code` is the rewrite's own
+// parameter, not the visitor's). When the two name different offices the
+// parameter wins, as it does in the app (shadcn/src/lib/route.js): old saved
+// links read /o/OKX/?office=LOT for a reader who had switched to LOT. The
+// first of a repeated parameter counts; one that is no office is ignored.
+// The path is built from a known code and URLSearchParams encodes every
+// value, so nothing from the query can break the header or change the host.
 export function cleanOfficeUrl(code, query) {
+    const asked = String([].concat(query?.office)[0] || '').toUpperCase();
+    const office = Object.hasOwn(OFFICE_NAMES, asked) ? asked : code;
     const kept = new URLSearchParams();
     for (const [key, value] of Object.entries(query || {})) {
         if (key === 'code' || key === 'office') continue;
         for (const v of [].concat(value)) kept.append(key, v);
     }
     const search = kept.toString();
-    return `/o/${code}/${search ? `?${search}` : ''}`;
+    return `/o/${office}/${search ? `?${search}` : ''}`;
 }
 
 // Rewrite the baked page's share meta to a pinned-edition OG card. The baked
@@ -550,7 +556,8 @@ export default async function handler(req, res) {
     if (req.query?.office !== undefined) {
         setVary(res);
         res.setHeader('Location', cleanOfficeUrl(code, req.query));
-        res.setHeader('Cache-Control', 'public, s-maxage=86400');
+        // Without max-age a browser may keep a 308 for good.
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate, s-maxage=86400');
         return res.status(308).end();
     }
 
