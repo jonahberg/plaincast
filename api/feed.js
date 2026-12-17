@@ -142,6 +142,10 @@ ${rssItems}  </channel>
 </rss>`;
 
         res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+        // Keep the feed itself out of search results (every office page links to
+        // one). Set here, never as a vercel.json header pattern or a robots.txt
+        // Disallow on /api/: Google's page renders call the other endpoints.
+        res.setHeader('X-Robots-Tag', 'noindex');
         // An empty feed (NWS list flap or every product fetch failing) must not
         // occupy the CDN for an hour — let it heal in a minute.
         res.setHeader('Cache-Control', rssItems
