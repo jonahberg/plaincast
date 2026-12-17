@@ -246,6 +246,9 @@ describe('GET /api/feed — shape preserved', () => {
         expect(res.headers['content-type']).toContain('application/rss+xml');
         expect(res.headers['cache-control']).toContain('s-maxage=3600');
         expect(res.headers['cache-control']).toContain('stale-while-revalidate=7200');
+        // A feed is for readers, not a search result. Only the feed says so:
+        // the pages it links to must stay indexable.
+        expect(res.headers['x-robots-tag']).toBe('noindex');
     });
 });
 
