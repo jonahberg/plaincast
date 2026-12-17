@@ -135,11 +135,11 @@ describe('GET /api/office-page (SSR /o/<CODE>/ pages)', () => {
     it('308s a leftover ?office= to the clean office URL, with no upstream work', async () => {
         mockListThrows = true; // any NWS fetch would show up as a fallback 200
         for (const accept of ['text/html', 'text/markdown']) {
-            for (const office of ['LOX', 'lox', 'OKX', '', ['LOX', 'OKX']]) {
+            for (const office of ['LOX', 'lox', '', 'ZZZ', ['LOX', 'OKX']]) {
                 const res = createRes();
                 await handler(createReq({ query: { code: 'lox', office }, headers: { accept } }), res);
                 expect(res.statusCode).toBe(308);
-                expect(res.headers.location).toBe('/o/LOX/'); // the path names the office
+                expect(res.headers.location).toBe('/o/LOX/');
                 expect(res.headers.vary).toContain('Accept');
                 expect(res.ended).toBe(true);
             }
@@ -172,6 +172,34 @@ describe('GET /api/office-page (SSR /o/<CODE>/ pages)', () => {
             const landed = await follow({ ...Object.fromEntries(next.searchParams), code: query.code });
             expect(landed.statusCode).toBe(200);
         }
+    });
+
+    // In June 2026 the vanilla client added ?office= to whatever /o/ page the
+    // reader was on when they switched office, so saved links can name two.
+    // The app opens the query's office (parseRoute), so the redirect must too.
+    it('a link naming two offices goes to the one in ?office=, as the app reads it', async () => {
+        const { parseRoute } = await import('../shadcn/src/lib/route.js');
+        for (const [search, location] of [
+            ['office=LOT', '/o/LOT/'],
+            ['office=lot', '/o/LOT/'],
+            ['office=LOT&office=BOX', '/o/LOT/'],
+            ['office=LOT&view=changelog', '/o/LOT/?view=changelog'],
+        ]) {
+            const query = { code: 'OKX' };
+            for (const [k, v] of new URLSearchParams(search)) query[k] = k in query ? [].concat(query[k], v) : v;
+            const res = createRes();
+            await handler(createReq({ query }), res);
+            expect(res.statusCode).toBe(308);
+            expect(res.headers.location).toBe(location);
+            expect(parseRoute(`https://plaincast.live${location}`).office)
+                .toBe(parseRoute(`https://plaincast.live/o/OKX/?${search}`).office);
+        }
+    });
+
+    it('browsers revalidate the ?office= redirect instead of keeping it forever', async () => {
+        const res = createRes();
+        await handler(createReq({ query: { code: 'LOX', office: 'LOX' } }), res);
+        expect(res.headers['cache-control']).toBe('public, max-age=0, must-revalidate, s-maxage=86400');
     });
 
     it('an unknown office is a 404 with or without ?office=', async () => {
