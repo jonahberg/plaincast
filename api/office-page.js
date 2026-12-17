@@ -53,7 +53,7 @@ import { fetchAFDList, fetchAFDProduct, productUrlFromItem } from './_utils.js';
 import { regexTranslate } from './_afd-sections.js';
 import { renderEditionMarkdown } from './_edition-markdown.js';
 import {
-    sendNegotiated, send406, selectRepresentation, acceptHeader, HTML, MARKDOWN,
+    sendNegotiated, send406, selectRepresentation, acceptHeader, HTML, MARKDOWN, setVary,
 } from './_negotiate.js';
 import { sendError } from './_errors.js';
 import { buildBoot, cacheControlFor, fetchBootExtras, insertBoot, SHORT_CACHE } from './_boot.js';
@@ -110,6 +110,20 @@ const EDITION_MAX = 64;
 export function validEdition(raw) {
     const e = String(raw || '');
     return e && e.length <= EDITION_MAX && EDITION_RE.test(e) ? e : null;
+}
+
+// The office page's URL for a request that still carries the legacy `office`
+// parameter: the same path and query without it (`code` is the rewrite's own
+// parameter, not the visitor's). URLSearchParams encodes every value, so
+// nothing from the query can break the header or change the host.
+export function cleanOfficeUrl(code, query) {
+    const kept = new URLSearchParams();
+    for (const [key, value] of Object.entries(query || {})) {
+        if (key === 'code' || key === 'office') continue;
+        for (const v of [].concat(value)) kept.append(key, v);
+    }
+    const search = kept.toString();
+    return `/o/${code}/${search ? `?${search}` : ''}`;
 }
 
 // Rewrite the baked page's share meta to a pinned-edition OG card. The baked
@@ -527,6 +541,17 @@ export default async function handler(req, res) {
         // recover from instead of the two words it used to get.
         const { default: notFound } = await import('./not-found.js');
         return notFound(req, res);
+    }
+
+    // vercel.json 308s the legacy /?office=<CODE> here, but a Vercel redirect
+    // always passes the query string on, so it arrives as /o/<CODE>/?office=…:
+    // a duplicate of this page at a second URL. Send it on to the clean one.
+    // The target never carries `office`, so this cannot loop.
+    if (req.query?.office !== undefined) {
+        setVary(res);
+        res.setHeader('Location', cleanOfficeUrl(code, req.query));
+        res.setHeader('Cache-Control', 'public, s-maxage=86400');
+        return res.status(308).end();
     }
 
     // Baked page first: this is the guaranteed floor for every response path.

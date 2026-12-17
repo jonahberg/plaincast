@@ -128,6 +128,59 @@ describe('GET /api/office-page (SSR /o/<CODE>/ pages)', () => {
         expect(res.statusCode).toBe(404);
     });
 
+    // vercel.json 308s the legacy /?office=LOT to /o/LOT/, but a Vercel
+    // redirect always passes the query string on, so it lands on
+    // /o/LOT/?office=LOT: a 200 duplicate of the page Search Console then
+    // lists as an alternate. The handler answers the second half of the move.
+    it('308s a leftover ?office= to the clean office URL, with no upstream work', async () => {
+        mockListThrows = true; // any NWS fetch would show up as a fallback 200
+        for (const accept of ['text/html', 'text/markdown']) {
+            for (const office of ['LOX', 'lox', 'OKX', '', ['LOX', 'OKX']]) {
+                const res = createRes();
+                await handler(createReq({ query: { code: 'lox', office }, headers: { accept } }), res);
+                expect(res.statusCode).toBe(308);
+                expect(res.headers.location).toBe('/o/LOX/'); // the path names the office
+                expect(res.headers.vary).toContain('Accept');
+                expect(res.ended).toBe(true);
+            }
+        }
+    });
+
+    it('the ?office= redirect drops only office, and cannot loop', async () => {
+        const follow = async (query) => {
+            const res = createRes();
+            await handler(createReq({ query }), res);
+            return res;
+        };
+        const cases = [
+            [{ code: 'OKX', office: 'OKX', view: 'changelog' }, '/o/OKX/?view=changelog'],
+            [{ code: 'LOX', edition: 'a1b2-c3', office: 'LOX' }, '/o/LOX/?edition=a1b2-c3'],
+            [{ code: 'LOX', office: 'LOX', utm_source: 'a b', tag: ['1', '2'] }, '/o/LOX/?utm_source=a+b&tag=1&tag=2'],
+            // Encoded, so a value can neither break the header nor leave the site.
+            [{ code: 'LOX', office: 'LOX', x: 'a\r\nSet-Cookie: b' }, '/o/LOX/?x=a%0D%0ASet-Cookie%3A+b'],
+            [{ code: 'LOX', office: '//evil.example' }, '/o/LOX/'],
+        ];
+        for (const [query, location] of cases) {
+            setScenario();
+            const res = await follow(query);
+            expect(res.statusCode).toBe(308);
+            expect(res.headers.location).toBe(location);
+            // The target, requested as the rewrite would: a page, not a redirect.
+            const next = new URL(location, 'https://plaincast.live');
+            expect(next.origin).toBe('https://plaincast.live');
+            expect(next.searchParams.has('office')).toBe(false);
+            const landed = await follow({ ...Object.fromEntries(next.searchParams), code: query.code });
+            expect(landed.statusCode).toBe(200);
+        }
+    });
+
+    it('an unknown office is a 404 with or without ?office=', async () => {
+        const res = createRes();
+        await handler(createReq({ query: { code: 'ZZZ', office: 'LOX' } }), res);
+        expect(res.statusCode).toBe(404);
+        expect(res.headers.location).toBeUndefined();
+    });
+
     it('serves the baked page with real regex-translated forecast prose injected', async () => {
         setScenario();
         const res = createRes();

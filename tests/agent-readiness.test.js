@@ -96,7 +96,7 @@ describe('vercel.json routing invariants', () => {
 // evaluates `redirects` before the filesystem and the rewrites, matches the
 // `has` query value as a regex, substitutes its named group into the
 // destination, and passes the request's query string through (`office`
-// included). The simulation below runs the pattern both as written and
+// included; api/office-page.js then 308s that to the clean URL). The simulation below runs the pattern both as written and
 // wrapped in ^(?:…)$, so it holds whether or not the platform anchors it.
 describe('vercel.json: the legacy /?office=<CODE> redirect', () => {
     const redirect = (vercel.redirects || []).find(r => r.has?.some(h => h.type === 'query' && h.key === 'office'));
@@ -147,7 +147,10 @@ describe('vercel.json: the legacy /?office=<CODE> redirect', () => {
         expect(redirect.destination.startsWith('/o/')).toBe(true);
         for (const f of ['office-page.js', 'home.js', 'not-found.js']) {
             const src = read('api', f);
-            expect(src).not.toMatch(/setHeader\(\s*['"]Location['"]/);
+            // office-page.js sets one Location, the clean /o/<CODE>/ URL
+            // (behaviour pinned in tests/api-office-page.test.js).
+            const locations = src.match(/setHeader\(\s*['"]Location['"][^;]*;/g) || [];
+            expect(locations).toEqual(f === 'office-page.js' ? ["setHeader('Location', cleanOfficeUrl(code, req.query));"] : []);
             expect(src).not.toMatch(/href="\/\?office=/);
         }
     });
