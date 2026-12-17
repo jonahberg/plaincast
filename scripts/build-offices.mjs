@@ -225,7 +225,8 @@ export function renderOpenApiEnums(spec, codes = Object.keys(OFFICE_NAMES)) {
 
 // vercel.json: the legacy /?office=<CODE> deep link answers 308 to
 // /o/<CODE>/ (Vercel evaluates `redirects` before the filesystem and the
-// rewrites; the request's query string, `office` included, passes through).
+// rewrites; the request's query string, `office` included, passes through,
+// and api/office-page.js then 308s /o/<CODE>/?office=… to the clean URL).
 // The `has` value is an exact alternation of the roster, in any letter case
 // ([Oo][Kk][Xx]: a regex flag is not portable here), so an unknown or
 // malformed code does not match and falls through to api/home.js as before.
