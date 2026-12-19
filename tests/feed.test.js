@@ -22,8 +22,7 @@ mock.module('../api/_utils.js', () => ({
     fetchAFDProduct: async (url) => mockProducts[url] || {},
     productUrlFromItem: (item) => item?.id || null,
 }));
-// feed.js imports changedParagraphs from changelog.js, which imports the AI
-// SDK at module scope. Keep it inert — the feed must never call the model.
+// A regression that calls the model must never spend credits in tests.
 mock.module('ai', () => ({
     generateText: async () => { throw new Error('the feed must never call AI'); },
 }));

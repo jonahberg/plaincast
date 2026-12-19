@@ -50,9 +50,10 @@ mock.module('../api/_utils.js', () => ({
 // Hermetic: the real _snapshots.js is env-gated Vercel Blob — a provisioned
 // environment (BLOB_READ_WRITE_TOKEN) must never make unit tests do live I/O.
 let mockSnapshots = {};
+let snapshotWrites = 0;
 mock.module('../api/_snapshots.js', () => ({
     getSnapshot: async (office, id) => mockSnapshots[`${office}|${id}`] || null,
-    putSnapshot: async (office, id, payload) => { mockSnapshots[`${office}|${id}`] = payload; return true; },
+    putSnapshot: async (office, id, payload) => { snapshotWrites++; mockSnapshots[`${office}|${id}`] = payload; return true; },
 }));
 
 const { default: handler, coldBudget } = await import('../api/translate-issuance.js');
@@ -120,6 +121,39 @@ describe('GET /api/translate-issuance', () => {
         const res = createRes();
         await handler(createReq({ office: 'LOX', id: 'not-in-list' }), res);
         expect(res.statusCode).toBe(404);
+    });
+
+    it('restores an aged-out edition without re-writing its durable copy', async () => {
+        const id = freshId();
+        mockSnapshots[`LOX|${id}`] = {
+            office: 'LOX', id, productText: AFD_TEXT, issuanceTime: mockIssuanceTime,
+            complete: true, sections: { Synopsis: 'Saved summary.' },
+        };
+        mockListThrows = true;
+        snapshotWrites = 0;
+        const res = createRes();
+        await handler(createReq({ office: 'LOX', id }), res);
+        expect(res.statusCode).toBe(200);
+        expect(res.body.cached).toBe(true);
+        expect(res.body.sections.Synopsis).toBe('Saved summary.');
+        expect(snapshotWrites).toBe(0);
+    });
+
+    it('does not promote a partial, mismatched or textless snapshot into the shared store', async () => {
+        mockList = [];
+        const backend = memoryBackend();
+        __setSharedCacheBackendForTests(backend);
+        for (const invalid of [{ complete: false }, { office: 'LOT' }, { id: 'other' }, { productText: '' }]) {
+            const id = freshId();
+            mockSnapshots[`LOX|${id}`] = {
+                office: 'LOX', id, productText: AFD_TEXT, complete: true,
+                sections: { Synopsis: 'Bad data.' }, ...invalid,
+            };
+            const res = createRes();
+            await handler(createReq({ office: 'LOX', id }), res);
+            expect(res.statusCode).toBe(404);
+        }
+        expect(backend.writes).toHaveLength(0);
     });
 
     it('translates every narrative section once, keyed like the client parser', async () => {

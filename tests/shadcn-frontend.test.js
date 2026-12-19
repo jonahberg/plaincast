@@ -205,7 +205,7 @@ describe('failure telemetry', () => {
 
     it('the app fires every legacy event name', async () => {
         const src = (await Promise.all([
-            read('shadcn/src/App.jsx'),
+            read('shadcn/src/hooks/useForecast.js'),
             read('shadcn/src/components/ForecastSection.jsx'),
             read('shadcn/src/components/ChangelogView.jsx'),
         ])).join('\n');

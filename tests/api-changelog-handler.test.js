@@ -37,7 +37,8 @@ mock.module('../api/_utils.js', () => ({
     productUrlFromItem: (item) => item?.id || null,
 }));
 
-const { default: handler, changedParagraphs, coldBudget } = await import('../api/changelog.js');
+import { changedParagraphs } from '../api/_changed-paragraphs.js';
+const { default: handler, coldBudget } = await import('../api/changelog.js');
 const { __setSharedCacheBackendForTests, changelogKey, CHANGELOG_TTL } = await import('../api/_shared-cache.js');
 
 // The shared store is module state shared by every test file: always reset.

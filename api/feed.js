@@ -5,7 +5,7 @@ import { OFFICE_NAMES, OFFICE_TIMEZONES } from '../docs/js/offices.js';
 import { BASIC_ABBREVIATIONS } from '../docs/js/abbreviations.js';
 import { fetchAFDList, fetchAFDProduct, productUrlFromItem } from './_utils.js';
 import { extractLede, sectionHealth, stripWmoHeader } from './_afd-sections.js';
-import { changedParagraphs } from './changelog.js';
+import { changedParagraphs } from './_changed-paragraphs.js';
 import { sendError } from './_errors.js';
 import { formatInZone } from '../shadcn/src/lib/format.js';
 

@@ -41,16 +41,6 @@ export async function fetchProduct(url) {
     return res.json();
 }
 
-// Latest AFD product (full text) for an office, plus its list metadata.
-export async function fetchLatestAFD(office, { force = false } = {}) {
-    const graph = await fetchAFDList(office, { force });
-    if (!graph.length) throw new Error('No forecast discussions found for this office.');
-    const latest = graph[0];
-    const prodUrl = latest['@id'] || `https://api.weather.gov/products/${latest.id}`;
-    const product = await fetchProduct(prodUrl);
-    return { product, rawUrl: prodUrl, list: graph };
-}
-
 // True when an alert was issued by `office`. The WMO heading names the
 // issuing office for every NWS alert (KOKX → OKX, PAFC → AFC — including
 // Alaska alerts whose AWIPS id carries a zone code); the sender-name fragment
@@ -77,8 +67,9 @@ export async function fetchAlerts(office) {
         });
         if (!res.ok) return { alerts: [], severe: false, ok: false };
         const data = await res.json();
+        if (!Array.isArray(data?.features)) return { alerts: [], severe: false, ok: false };
         let alerts = [];
-        for (const f of (data.features || [])) {
+        for (const f of data.features) {
             const p = f.properties;
             if (!alertIsFromOffice(p, office)) continue;
             alerts.push({
@@ -119,7 +110,7 @@ export function dropExpiredAlerts(alerts, now = Date.now()) {
     const past = (iso) => {
         if (!iso) return false;
         const t = Date.parse(iso);
-        return Number.isFinite(t) && t < now;
+        return Number.isFinite(t) && t <= now;
     };
     return alerts.filter(a => !past(a.expires) && !past(a.ends));
 }

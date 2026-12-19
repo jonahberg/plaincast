@@ -4,9 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The handler dynamically imports api/changelog.js (for changedParagraphs),
-// which imports `ai` at module scope — mock it so the test is hermetic and
-// can never hit the AI Gateway.
+// A regression that calls the model must never spend credits in tests.
 mock.module('ai', () => ({
     generateText: async () => { throw new Error('office-page must never call AI'); },
 }));
@@ -16,6 +14,8 @@ mock.module('ai', () => ({
 let mockItems = [];
 let mockProducts = {};
 let mockListThrows = false;
+let listSignal;
+const productSignals = new Map();
 mock.module('../api/_utils.js', () => ({
     // A module mock replaces the WHOLE module process-wide (Bun mocks are
     // global), so the National Desk fetchers must be stubbed here too —
@@ -25,8 +25,14 @@ mock.module('../api/_utils.js', () => ({
     fetchAlertTotals: async () => null,
     fetchSpcDy1: async () => null,
     fetchSpcOutlook: async () => null,
-    fetchAFDList: async () => { if (mockListThrows) throw new Error('NWS down'); return mockItems; },
-    fetchAFDProduct: async (url) => {
+    fetchAFDList: async (code, { signal }) => {
+        listSignal = signal;
+        productSignals.clear();
+        if (mockListThrows) throw new Error('NWS down');
+        return mockItems;
+    },
+    fetchAFDProduct: async (url, { signal }) => {
+        productSignals.set(url, signal);
         if (!(url in mockProducts)) throw new Error(`unexpected product url ${url}`);
         return mockProducts[url];
     },
@@ -36,7 +42,7 @@ mock.module('../api/_utils.js', () => ({
     fetchAlertById: async () => null,
 }));
 
-const { default: handler, buildSsrHtml, pickSections, sectionParagraphs, validEdition, pinEditionMeta } = await import('../api/office-page.js');
+const { default: handler, liveEdition, buildSsrHtml, pickSections, sectionParagraphs, validEdition, pinEditionMeta } = await import('../api/office-page.js');
 const { renderOfficePage } = await import('../scripts/build-offices.mjs');
 const { extractSections } = await import('../api/_afd-sections.js');
 const { __setSharedCacheBackendForTests, translationKey, changelogKey } = await import('../api/_shared-cache.js');
@@ -256,6 +262,28 @@ describe('GET /api/office-page (SSR /o/<CODE>/ pages)', () => {
         // dateModified is the only change to the baked <head>.
         const head = (html) => html.slice(0, html.indexOf('</head>'));
         expect(head(res.body).replace('\n        "dateModified": "2026-07-03T11:40:00+00:00",', '')).toBe(head(BAKED_LOX));
+    });
+
+    it('starts both products together and still serves the current one if the previous fails', async () => {
+        setScenario({ prev: PREV });
+        const [current, previous] = mockItems;
+        const product = mockProducts[current.id];
+        let release;
+        mockProducts[current.id] = new Promise(resolve => { release = resolve; });
+        let started = false;
+        Object.defineProperty(mockProducts, previous.id, {
+            get() { started = true; throw new Error('previous unavailable'); },
+        });
+        const loading = liveEdition('LOX', false);
+        await Promise.resolve(); // allow the list lookup to resolve
+        release(product);
+        expect(started).toBe(true);
+        expect(listSignal).toBeInstanceOf(AbortSignal);
+        expect(productSignals.get(current.id)).toBe(listSignal);
+        expect(productSignals.get(previous.id)).not.toBe(listSignal);
+        const result = await loading;
+        expect(result.product.productText).toBe(CURR);
+        expect(result.changelog).toEqual({ html: '', markdown: '' });
     });
 
     it('adds a deterministic changelog line when the previous issuance differs (no AI)', async () => {

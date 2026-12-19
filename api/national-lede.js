@@ -22,9 +22,11 @@ import { fetchSpcDy1 } from './_utils.js';
 import {
     parseSpcOutlook, parseDiscussionBody, DESK_TIME_ZONE, LEDE_COPY_MAX_PARAS, LEDE_COPY_MAX_CHARS,
 } from './_national.js';
-import { annotateZuluTimes, sanitizeTranslation } from './translate.js';
+import { annotateZuluTimes } from './_forecast-time.js';
+import { sanitizeTranslation } from './_translation-output.js';
 import { sendError } from './_errors.js';
 import { ledeKey, sharedGet, sharedSet, LEDE_TTL } from './_shared-cache.js';
+import { clientAddress, createRateLimit } from './_rate-limit.js';
 import { MODEL, PROVIDER_OPTIONS, logModelCall } from './_model.js';
 import { createColdBudget, overCapacityError, rejectUnknownParams, sendOverCapacity } from './_query-guard.js';
 
@@ -49,32 +51,7 @@ const FLIGHT_KEY = 'dy1';
 // Per-IP rate limit — every model-calling endpoint has one. A page load costs
 // at most one call here (the answer is national, not per-office), so 10/min is
 // generous for a reader and tight for an abuser.
-const rateLimitMap = new Map();
-const RATE_LIMIT_WINDOW = 60 * 1000;
-const RATE_LIMIT_MAX = 10;
-
-function checkRateLimit(ip) {
-    const now = Date.now();
-    const entry = rateLimitMap.get(ip);
-    if (!entry) {
-        rateLimitMap.set(ip, { timestamps: [now] });
-        return true;
-    }
-    entry.timestamps = entry.timestamps.filter(t => now - t < RATE_LIMIT_WINDOW);
-    if (entry.timestamps.length >= RATE_LIMIT_MAX) return false;
-    entry.timestamps.push(now);
-    return true;
-}
-
-const rateLimitCleanupTimer = setInterval(() => {
-    const now = Date.now();
-    for (const [ip, entry] of rateLimitMap) {
-        entry.timestamps = entry.timestamps.filter(t => now - t < RATE_LIMIT_WINDOW);
-        if (entry.timestamps.length === 0) rateLimitMap.delete(ip);
-    }
-    if (rateLimitMap.size > 10_000) rateLimitMap.clear();
-}, 5 * 60 * 1000);
-rateLimitCleanupTimer.unref?.();
+const checkRateLimit = createRateLimit(10);
 
 const CACHE_TTL = 4 * 60 * 60 * 1000; // 4h (an outlook is stable until the next issuance)
 const CACHE_MAX = 50; // one key per issuance nationwide — a day's worth is ~5
@@ -264,7 +241,7 @@ export default async function handler(req, res) {
     // This endpoint reads no input, so ANY param is only a CDN cache-bust.
     if (rejectUnknownParams(req, res, [])) return;
 
-    const clientIp = req.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown';
+    const clientIp = clientAddress(req);
     if (!checkRateLimit(clientIp)) {
         return sendError(res, 429, 'rate_limited', 'Too many requests. Please try again later.');
     }

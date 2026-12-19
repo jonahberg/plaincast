@@ -28,9 +28,9 @@
 import { createHash } from 'node:crypto';
 
 // Key versions, one per family. Bump when that output's rules change.
-export const TRANSLATION_KEY_VERSION = 'v6'; // api/translate-issuance.js (+ translate.js prompt/sanitizer). v2: date-range sanitizer + no-added-advice prompt rule (Nov 18 2026). v3-v5: no document/calendar narration (prompt + sanitizer), "Issued at" line out of the prompt input, Zulu weekday only when the text fixes the day (Nov 18 2026). v6: section selection (tables and sections under 25 words never translated), a distinct "Near Term" key, Zulu weekday abbreviations and 24Z, ChST/SST in the prompt (Nov 18 2026)
+export const TRANSLATION_KEY_VERSION = 'v6'; // api/translate-issuance.js (+ _translation-prompt.js and _translation-output.js). v2: date-range sanitizer + no-added-advice prompt rule (Nov 18 2026). v3-v5: no document/calendar narration (prompt + sanitizer), "Issued at" line out of the prompt input, Zulu weekday only when the text fixes the day (Nov 18 2026). v6: section selection (tables and sections under 25 words never translated), a distinct "Near Term" key, Zulu weekday abbreviations and 24Z, ChST/SST in the prompt (Nov 18 2026)
 export const CHANGELOG_KEY_VERSION = 'v3';   // api/changelog.js. v2: no-added-advice prompt rule (Nov 18 2026). v3: that rule's reason reworded neutrally (Nov 18 2026)
-export const LEDE_KEY_VERSION = 'v3';        // api/national-lede.js (+ translate.js sanitizer). v2: date-range sanitizer + no-added-advice prompt rule (Nov 18 2026). v3: that rule's reason reworded + narration sanitizer (Nov 18 2026)
+export const LEDE_KEY_VERSION = 'v3';        // api/national-lede.js (+ _translation-output.js). v2: date-range sanitizer + no-added-advice prompt rule (Nov 18 2026). v3: that rule's reason reworded + narration sanitizer (Nov 18 2026)
 // The engine's families (api/_store.js, api/cron-refresh.js). None of them is
 // tagged: a CDN purge by tag also deletes Runtime Cache items carrying that
 // tag, and the engine purges pages by tag.
