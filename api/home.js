@@ -27,15 +27,14 @@ import { OFFICE_NAMES, OFFICE_TIMEZONES, SECTION_NAMES } from '../docs/js/office
 import { escHtml } from '../scripts/build-offices.mjs';
 // ChST / SST where Intl prints "GMT+10" / "GMT-11" (Guam, American Samoa).
 import { formatInZone } from '../shadcn/src/lib/format.js';
-import { fetchAFDList, fetchAFDProduct, productUrlFromItem } from './_utils.js';
 import { regexTranslate } from './_afd-sections.js';
 import {
-    loadTemplate, editionSections as fullEdition, wantsBoot,
+    loadTemplate, pageEdition, editionSections as fullEdition, wantsBoot,
     aiForSections, aiSectionBody, issuedHtml, withAi, withDateModified, HOME_PAGE_ID,
     STORE_CACHE, CACHE_TAG_HEADER,
 } from './office-page.js';
-import { buildBoot, cacheControlFor, fetchBootExtras, insertBoot, SHORT_CACHE } from './_boot.js';
-import { AI_FOR_AGENTS, HOME_TAG, STORE_RENDER, officeTag, readRenderableEdition, switchOn } from './_store.js';
+import { buildBoot, cacheControlFor, insertBoot, SHORT_CACHE } from './_boot.js';
+import { AI_FOR_AGENTS, HOME_TAG, STORE_RENDER, officeTag, switchOn } from './_store.js';
 import { tagResponse } from './_shared-cache.js';
 import { renderHomeMarkdown } from './_edition-markdown.js';
 import { sendNegotiated, HTML, MARKDOWN, send406, setVary, selectRepresentation, acceptHeader } from './_negotiate.js';
@@ -211,24 +210,9 @@ export default async function handler(req, res) {
     try {
         const boot = Boolean(baked) && wantsBoot(chosen, req.query);
         const wantExtras = boot || aiForAgents;
-        let product;
-        let extrasPending;
-        const stored = storeRender ? await readRenderableEdition(code) : null;
-        if (stored) {
-            product = stored.current;
-            extrasPending = wantExtras ? fetchBootExtras(code, product.id) : null;
-        } else {
-            const items = await fetchAFDList(code, { signal: AbortSignal.timeout(8000) });
-            const prodUrl = productUrlFromItem(items[0]);
-            if (!prodUrl) throw new Error('no AFD product listed');
-            // Boot extras run in parallel with the product fetch (see office-page.js).
-            const latestId = items[0]?.id || null;
-            extrasPending = wantExtras && latestId ? fetchBootExtras(code, latestId) : null;
-            const prod = await fetchAFDProduct(prodUrl, { signal: AbortSignal.timeout(8000) });
-            const text = typeof prod?.productText === 'string' ? prod.productText : '';
-            if (!text) throw new Error('empty AFD product');
-            product = { id: prod?.id || latestId, issuanceTime: prod?.issuanceTime, productText: text };
-        }
+        const { product, extrasPending, fromStore } = await pageEdition(code, {
+            storeRender, wantExtras, revisions: false,
+        });
         const text = product.productText;
         const extras = extrasPending ? await extrasPending : null;
         const ai = aiForAgents ? aiForSections(text, extras?.translation, code, product.id, MAX_SECTIONS) : null;
@@ -241,7 +225,7 @@ export default async function handler(req, res) {
         });
 
         let html = null;
-        const fullCache = stored ? STORE_CACHE : FULL_CACHE;
+        const fullCache = fromStore ? STORE_CACHE : FULL_CACHE;
         let cacheControl = fullCache;
         if (baked) {
             if (!baked.includes(LOADING_DIV)) throw new Error('skeleton marker missing from template');

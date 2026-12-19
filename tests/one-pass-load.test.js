@@ -14,7 +14,7 @@ import {
     primeIssuanceTranslations, resetTranslationMemoForTests,
 } from '../shadcn/src/lib/ai.js';
 import { ALERTS_KEY, alertStatusSummary, withAlertsSection } from '../shadcn/src/lib/alert-status.js';
-import { serializeBoot } from '../api/_boot.js';
+import { buildBoot, serializeBoot } from '../api/_boot.js';
 import { OFFICE_NAMES } from '../docs/js/offices.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -248,16 +248,20 @@ describe('alert section order', () => {
 });
 
 describe('App boot path', () => {
+    const forecast = read('shadcn/src/hooks/useForecast.js');
     const app = read('shadcn/src/App.jsx');
 
     it('initialises state synchronously from the boot edition (no skeleton frame)', () => {
         expect(app).toContain('const [initial] = useState(initialApp);');
-        expect(app).toContain('const [state, setState] = useState(initial.state);');
+        expect(forecast).toContain('const [state, setState] = useState(initial.state);');
         expect(app).toContain('primeIssuanceTranslations(loc.office, boot.product.id, boot.translations, boot.translationsComplete);');
     });
 
     it('the boot path revalidates without resetting the page', () => {
-        const reval = app.slice(app.indexOf('const revalidate = useCallback'), app.indexOf('useEffect(() => {', app.indexOf('const revalidate = useCallback')));
+        const start = forecast.indexOf('const revalidate = useCallback');
+        const reval = forecast.slice(start, forecast.indexOf('useEffect(() => {', start));
+        expect(reval.indexOf('loadExtras(')).toBeGreaterThan(-1);
+        expect(reval.indexOf('loadExtras(')).toBeLessThan(reval.indexOf('await fetchAFDList('));
         expect(reval).not.toContain("setState({ status: 'loading' })");
         expect(reval).not.toContain('setAlerts([])');
         expect(reval).not.toContain('setDiffs(null)');
@@ -371,7 +375,7 @@ describe('"Since the … update" holds its place while it loads', () => {
     });
 
     it('App marks it pending only when the server did not resolve it, and settles on every outcome', () => {
-        const app = read('shadcn/src/App.jsx');
+        const app = read('shadcn/src/hooks/useForecast.js');
         expect(app).toContain('useState(() => Boolean(initial.boot) && initial.boot.changelog === undefined)');
         const extras = app.slice(app.indexOf('const loadExtras = useCallback'), app.indexOf('const load = useCallback'));
         expect(extras).toContain('setChangelogPending(true);');
@@ -393,4 +397,32 @@ describe('"Since the … update" holds its place while it loads', () => {
         }
         expect(calls).toEqual(['/api/changelog?office=LOX', '/api/changelog?office=LOX&id=a1%3Ab.c']);
     });
+});
+
+it('boot data rejects missing or mismatched cache identities even at the same issuance time', () => {
+    const { office, product } = VALID;
+    for (const identity of [{}, { office, id: 'another' }, { office: 'LOT', id: product.id }]) {
+        const extras = {
+            translation: { ...identity, complete: true, sections: VALID.translations },
+            changelog: { ...identity, ...VALID.changelog },
+        };
+        const boot = buildBoot({ office, product, extras });
+        expect(boot.translations).toBeNull();
+        expect(boot.changelog).toBeUndefined();
+    }
+});
+
+it('a malformed alert feed is unavailable, while an empty feed is a valid all-clear', async () => {
+    const { fetchAlerts, dropExpiredAlerts } = await import('../shadcn/src/lib/nws.js');
+    const saved = globalThis.fetch;
+    try {
+        globalThis.fetch = async () => Response.json({});
+        expect((await fetchAlerts('LOX')).ok).toBe(false);
+        globalThis.fetch = async () => Response.json({ features: [] });
+        expect(await fetchAlerts('LOX')).toEqual({ alerts: [], severe: false, ok: true });
+        const expires = '2026-12-19T12:00:00Z';
+        expect(dropExpiredAlerts([{ expires }], Date.parse(expires))).toEqual([]);
+    } finally {
+        globalThis.fetch = saved;
+    }
 });

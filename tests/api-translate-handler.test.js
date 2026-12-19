@@ -13,6 +13,7 @@ mock.module('ai', () => ({
 // contains validBody().text, so legitimate bodies pass verification. Set
 // mockAFDThrows to simulate an NWS outage (handler should then fail open).
 let mockAFDThrows = false;
+let listCalls = 0;
 const AFD_ISSUANCE_TIME = '2026-03-24T18:25:00+00:00';
 const AFD_SYNOPSIS = 'A dry pattern holds through the weekend with highs in the low 80s across the valleys and mountains through Tuesday afternoon. Marine layer returns midweek with patchy drizzle possible along the coast during the overnight and early morning hours. Weak troughing aloft keeps temperatures near seasonal normals into the following weekend before high pressure rebuilds from the east and a gradual warming trend takes hold across the region.';
 // Verification is exact-section (Sep 28 2026 audit): only a WHOLE section
@@ -61,6 +62,7 @@ mock.module('../api/_utils.js', () => ({
     fetchSpcOutlook: async () => null,
     fetchAlertById: async () => null,
     fetchAFDList: async () => {
+        listCalls++;
         if (mockAFDThrows) throw new Error('NWS down');
         return [
             { id: 'p1', '@id': 'https://api.weather.gov/products/p1' },
@@ -73,7 +75,9 @@ mock.module('../api/_utils.js', () => ({
     productUrlFromItem: (item) => item?.['@id'] || null,
 }));
 
-const { default: handler } = await import('../api/translate.js');
+const { default: handler, coldBudget } = await import('../api/translate.js');
+
+beforeEach(() => coldBudget.reset());
 
 // Degraded-mode bodies are judged by the shared rule on their own text
 // (docs/js/untranslatable.js), so they need 25+ words to reach the model.
@@ -858,4 +862,45 @@ describe('POST /api/translate — the shared untranslatable rule', () => {
         expect(calls).toBe(0);
         mockAFDThrows = false;
     });
+});
+
+describe('concurrent section fallbacks', () => {
+    it('shares one office lookup and one call per distinct verified section', async () => {
+        mockAFDThrows = false;
+        const generate = mock(async () => ({ text: 'Clear skies.', finishReason: 'stop' }));
+        mockGenerateText = generate;
+        const first = freshBody({ office: 'BOI' });
+        const second = freshBody({ office: 'BOI' });
+        listCalls = 0;
+        await Promise.all([first, second, { ...first, section: 'Other' }].map(async body => {
+            const res = createRes();
+            await handler(createReq({ body }), res);
+            expect(res.statusCode).toBe(200);
+            expect(res.body.translation).toBe('Clear skies.');
+        }));
+        expect(listCalls).toBe(1);
+        expect(generate).toHaveBeenCalledTimes(2);
+    });
+});
+
+it('limits cold verified calls across IPs without blocking already cached answers', async () => {
+    mockAFDThrows = false;
+    const generate = mock(async () => ({ text: 'Cloudy.', finishReason: 'stop' }));
+    mockGenerateText = generate;
+    const first = freshBody();
+    expect(coldBudget.take(59)).toBe(true);
+    const request = async body => {
+        const res = createRes();
+        await handler(createReq({ body }), res);
+        return res;
+    };
+    const [a, b] = await Promise.all([request(first), request(first)]);
+    expect(a.statusCode).toBe(200);
+    expect(b.statusCode).toBe(200);
+    const blocked = await request(freshBody());
+    expect(blocked.statusCode).toBe(503);
+    expect(blocked.headers['retry-after']).toBe('60');
+    expect(blocked.headers['cache-control']).toBe('no-store');
+    expect((await request(first)).body.cached).toBe(true);
+    expect(generate).toHaveBeenCalledTimes(1);
 });

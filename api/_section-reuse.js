@@ -32,7 +32,8 @@
 //
 // Files prefixed with `_` are not treated as endpoints by Vercel.
 import { createHash } from 'node:crypto';
-import { annotateZuluTimes, getTranslationCalendarContext, sanitizeTranslation, stripHeaderStamp } from './translate.js';
+import { annotateZuluTimes, getTranslationCalendarContext, stripHeaderStamp } from './_forecast-time.js';
+import { sanitizeTranslation } from './_translation-output.js';
 import { sectionKey, storeRead, storeWrite, TRANSLATION_TTL } from './_shared-cache.js';
 
 export function sectionPrompt(office, issuanceTime, text) {

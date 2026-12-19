@@ -8,6 +8,7 @@
 import { generateText } from 'ai';
 import { fetchAlertById } from './_utils.js';
 import { sendError as sendJsonError } from './_errors.js';
+import { clientAddress, createRateLimit } from './_rate-limit.js';
 import { MODEL, PROVIDER_OPTIONS, logModelCall } from './_model.js';
 import { createColdBudget, overCapacityError, rejectUnknownParams, sendOverCapacity } from './_query-guard.js';
 
@@ -43,32 +44,7 @@ function setCache(id, explanation) {
 
 // Alerts are urgent-path requests; keep the budget tight anyway — every miss
 // is a model call, and alert ids are enumerable from the public alerts feed.
-const rateLimitMap = new Map();
-const RATE_LIMIT_WINDOW = 60 * 1000;
-const RATE_LIMIT_MAX = 10;
-
-function checkRateLimit(ip) {
-    const now = Date.now();
-    const entry = rateLimitMap.get(ip);
-    if (!entry) {
-        rateLimitMap.set(ip, { timestamps: [now] });
-        return true;
-    }
-    entry.timestamps = entry.timestamps.filter(t => now - t < RATE_LIMIT_WINDOW);
-    if (entry.timestamps.length >= RATE_LIMIT_MAX) return false;
-    entry.timestamps.push(now);
-    return true;
-}
-
-const rateLimitCleanupTimer = setInterval(() => {
-    const now = Date.now();
-    for (const [ip, entry] of rateLimitMap) {
-        entry.timestamps = entry.timestamps.filter(t => now - t < RATE_LIMIT_WINDOW);
-        if (entry.timestamps.length === 0) rateLimitMap.delete(ip);
-    }
-    if (rateLimitMap.size > 10_000) rateLimitMap.clear();
-}, 5 * 60 * 1000);
-rateLimitCleanupTimer.unref?.();
+const checkRateLimit = createRateLimit(10);
 
 const SYSTEM = `You translate National Weather Service alerts into calm, plain English for a general reader. Given an alert's official text, write a short explanation covering: what is happening, exactly where and until when, and what the alert tells people there to do. Rules:
 - Preserve ALL specifics: place names, times, amounts, wind speeds, road names
@@ -112,7 +88,7 @@ export default async function handler(req, res) {
         return sendJsonError(res, 400, 'invalid_id', 'Invalid alert id');
     }
 
-    const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown';
+    const clientIp = clientAddress(req);
     if (!checkRateLimit(clientIp)) {
         return sendJsonError(res, 429, 'rate_limited', 'Too many requests. Please try again later.');
     }

@@ -84,8 +84,8 @@ function sameInstant(a, b) {
 // that rule.
 export function pickTranslations(res, office, id, productText = null) {
     if (!res || typeof res !== 'object') return { translations: null, complete: false };
-    if (res.office && res.office !== office) return { translations: null, complete: false };
-    if (res.id && res.id !== id) return { translations: null, complete: false };
+    if (res.office !== office) return { translations: null, complete: false };
+    if (res.id !== id) return { translations: null, complete: false };
     const src = res.sections;
     if (!src || typeof src !== 'object' || Array.isArray(src)) return { translations: null, complete: false };
     const skip = typeof productText === 'string' ? untranslatableDisplayKeys(productText) : new Set();
@@ -101,11 +101,12 @@ export function pickTranslations(res, office, id, productText = null) {
 // The stored /api/changelog verdict → the embedded value, or undefined when
 // the server does not know the answer for THIS issuance (no entry yet, a
 // transient failure, a verdict about another pair, a store timeout).
-export function pickChangelog(res, issuanceTime) {
+function pickChangelog(res, office, product) {
     if (!res || typeof res !== 'object' || res.transient) return undefined;
+    if (res.office !== office || res.id !== product.id) return undefined;
     if (res.changelog !== null && typeof res.changelog !== 'string') return undefined;
     // `updated` is the issuance time of the edition the sentence describes.
-    if (!res.updated || !sameInstant(res.updated, issuanceTime)) return undefined;
+    if (!res.updated || !sameInstant(res.updated, product.issuanceTime)) return undefined;
     return {
         changelog: res.changelog || null,
         since: typeof res.since === 'string' ? res.since : null,
@@ -141,7 +142,7 @@ export function buildBoot({ office, product, extras }) {
         translations,
         translationsComplete: Boolean(translations) && complete,
     };
-    const changelog = pickChangelog(extras?.changelog, product.issuanceTime);
+    const changelog = pickChangelog(extras?.changelog, office, product);
     if (changelog !== undefined) boot.changelog = changelog;
     return boot;
 }

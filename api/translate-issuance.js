@@ -7,10 +7,13 @@ import { generateText } from 'ai';
 import { OFFICE_NAMES } from '../docs/js/offices.js';
 import { fetchAFDList, fetchAFDProduct, productUrlFromItem } from './_utils.js';
 import { displayKey, translatableSections } from './_translatable.js';
-import { annotateZuluTimes, buildSystemPrompt, sanitizeTranslation, stripHeaderStamp } from './translate.js';
+import { annotateZuluTimes, stripHeaderStamp } from './_forecast-time.js';
+import { sanitizeTranslation } from './_translation-output.js';
+import { buildSystemPrompt } from './_translation-prompt.js';
 import { getSnapshot, putSnapshot } from './_snapshots.js';
 import { sendError } from './_errors.js';
 import { sharedGet, sharedSetReported, translationKey, TRANSLATION_TTL } from './_shared-cache.js';
+import { clientAddress, createRateLimit } from './_rate-limit.js';
 import { MODEL, PROVIDER_OPTIONS, logModelCall } from './_model.js';
 import { createColdBudget, overCapacityError, rejectUnknownParams, sendOverCapacity } from './_query-guard.js';
 import { PRETRANSLATE, switchOn } from './_store.js';
@@ -46,37 +49,12 @@ function setCache(key, payload) {
 
 // Per-IP rate limit: a cold (office,id) pair fans out to ~8 model calls, so
 // this endpoint gets a tighter budget than single-section /api/translate.
-const rateLimitMap = new Map();
-const RATE_LIMIT_WINDOW = 60 * 1000;
-const RATE_LIMIT_MAX = 6; // each cold request fans out to ~8 model calls
+const checkRateLimit = createRateLimit(6);
 
-function checkRateLimit(ip) {
-    const now = Date.now();
-    const entry = rateLimitMap.get(ip);
-    if (!entry) {
-        rateLimitMap.set(ip, { timestamps: [now] });
-        return true;
-    }
-    entry.timestamps = entry.timestamps.filter(t => now - t < RATE_LIMIT_WINDOW);
-    if (entry.timestamps.length >= RATE_LIMIT_MAX) return false;
-    entry.timestamps.push(now);
-    return true;
-}
-
-const rateLimitCleanupTimer = setInterval(() => {
-    const now = Date.now();
-    for (const [ip, entry] of rateLimitMap) {
-        entry.timestamps = entry.timestamps.filter(t => now - t < RATE_LIMIT_WINDOW);
-        if (entry.timestamps.length === 0) rateLimitMap.delete(ip);
-    }
-    if (rateLimitMap.size > 10_000) rateLimitMap.clear();
-}, 5 * 60 * 1000);
-rateLimitCleanupTimer.unref?.();
-
-// A shared-store entry is served only when it is a complete translation of
+// A shared-store entry or durable snapshot is served only when it is a complete translation of
 // exactly this office + id (the store is keyed by hash; the value proves
 // itself). Anything else is a miss.
-function completeSharedPayload(entry, office, id) {
+function completeStoredPayload(entry, office, id) {
     if (!entry || typeof entry !== 'object') return null;
     if (entry.office !== office || entry.id !== id || entry.complete !== true) return null;
     const s = entry.sections;
@@ -92,7 +70,7 @@ export { displayKey, translatableSections };
 
 // ── The translation core ─────────────────────────────────────────────
 // Shared by this endpoint and the scheduled poller (api/cron-refresh.js):
-// one code path, one prompt and one sanitizer (both from translate.js), and
+// one code path, one prompt and one sanitizer, and
 // the same shared-cache keys, so whichever runs first pays and the other is
 // served the stored result.
 
@@ -100,7 +78,7 @@ export { displayKey, translatableSections };
 // refusal, an empty answer, an error or a timeout. Individual failures
 // degrade gracefully: the client falls back to per-section POST
 // /api/translate for any key missing from the edition's map.
-// The prompt and sanitizer live in translate.js: bump the version in
+// For prompt or sanitizer changes, bump the version in
 // api/_shared-cache.js when this output's rules change.
 // `maxRetries` (the AI SDK's retry count) is passed only by the poller,
 // which sets 0 so one reserved call is one request; the endpoint keeps the
@@ -164,10 +142,10 @@ export async function translateEdition({
 // running after the response can be lost when the function is frozen.
 // Resolves true when the shared-store write landed (the poller marks an
 // edition done only then; the snapshot is best-effort and not reported).
-export async function persistTranslation(office, id, payload, { timeoutMs } = {}) {
+export async function persistTranslation(office, id, payload, { timeoutMs, fromSnapshot = false } = {}) {
     setCache(`${office}|${id}`, payload);
     const [, stored] = await Promise.all([
-        putSnapshot(office, id, payload),
+        fromSnapshot ? null : putSnapshot(office, id, payload),
         sharedSetReported(translationKey(office, id), { ...payload, office, id, complete: true },
             { ttl: TRANSLATION_TTL, ...(timeoutMs ? { timeoutMs } : {}) }),
     ]);
@@ -186,7 +164,7 @@ export default async function handler(req, res) {
         return sendError(res, 400, 'invalid_id', 'Invalid id');
     }
 
-    const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown';
+    const clientIp = clientAddress(req);
     if (!checkRateLimit(clientIp)) {
         return sendError(res, 429, 'rate_limited', 'Too many requests. Please try again later.');
     }
@@ -204,7 +182,7 @@ export default async function handler(req, res) {
     // written there. Re-check memory after the await: a concurrent request
     // in this instance may have finished the cold path meanwhile.
     if (!payloadHit) {
-        const shared = completeSharedPayload(await sharedGet(translationKey(office, id)), office, id);
+        const shared = completeStoredPayload(await sharedGet(translationKey(office, id)), office, id);
         payloadHit = memoryHit();
         if (!payloadHit && shared) {
             setCache(cacheKey, shared);
@@ -235,11 +213,15 @@ export default async function handler(req, res) {
         }
     }
 
+    let fromSnapshot = false;
     const work = (async () => {
         // Durable snapshot (if Blob is provisioned): serves permalinks even
         // after the issuance ages out of NWS retention, skips re-translation.
-        const snap = await getSnapshot(office, id);
-        if (snap && snap.sections) return { ...snap, complete: true };
+        const snap = completeStoredPayload(await getSnapshot(office, id), office, id);
+        if (typeof snap?.productText === 'string' && snap.productText.trim()) {
+            fromSnapshot = true;
+            return snap;
+        }
 
         // The id must name a genuinely retained issuance of this office — the
         // list lookup is what makes this endpoint's input unforgeable.
@@ -286,12 +268,12 @@ export default async function handler(req, res) {
         // a retry heals it. The shared write is awaited: a write left running
         // after the response can be lost when the function is frozen.
         if (payload.complete) {
-            await persistTranslation(office, id, payload);
+            await persistTranslation(office, id, payload, { fromSnapshot });
             res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=2592000');
         } else {
             res.setHeader('Cache-Control', 'public, s-maxage=300');
         }
-        return res.status(200).json({ ...payload, cached: false });
+        return res.status(200).json({ ...payload, cached: fromSnapshot });
     } catch (err) {
         if (err?.statusCode) return sendIssuanceError(res, err);
         if (err.name === 'AbortError' || err.name === 'TimeoutError') {

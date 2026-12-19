@@ -1,12 +1,14 @@
 // Vercel serverless function: one-line plain-English "what changed since the
 // last AFD issuance" per office. Diffs the latest two AFDs at the paragraph
-// level and summarizes the delta via Claude Haiku (AI Gateway), cached per
+// level and summarizes the delta via Claude Haiku, cached per
 // issuance so AI runs at most once per (office, issuance).
+import { changedParagraphs } from './_changed-paragraphs.js';
 import { generateText } from 'ai';
 import { OFFICE_NAMES } from '../docs/js/offices.js';
 import { fetchAFDList, fetchAFDProduct, productUrlFromItem } from './_utils.js';
 import { sendError } from './_errors.js';
 import { changelogKey, sharedGet, sharedSetReported, CHANGELOG_TTL } from './_shared-cache.js';
+import { clientAddress, createRateLimit } from './_rate-limit.js';
 import { MODEL, PROVIDER_OPTIONS, logModelCall } from './_model.js';
 import { createColdBudget, overCapacityError, rejectUnknownParams, sendOverCapacity } from './_query-guard.js';
 
@@ -24,32 +26,7 @@ const inFlight = new Map(); // office|id -> Promise<payload> (dedup concurrent m
 
 // Per-IP rate limit — every other model-calling endpoint has one; the ledger
 // fans this endpoint out per timeline entry, so it must not be the soft spot.
-const rateLimitMap = new Map();
-const RATE_LIMIT_WINDOW = 60 * 1000;
-const RATE_LIMIT_MAX = 30; // one AI call per cache-cold issuance pair
-
-function checkRateLimit(ip) {
-    const now = Date.now();
-    const entry = rateLimitMap.get(ip);
-    if (!entry) {
-        rateLimitMap.set(ip, { timestamps: [now] });
-        return true;
-    }
-    entry.timestamps = entry.timestamps.filter(t => now - t < RATE_LIMIT_WINDOW);
-    if (entry.timestamps.length >= RATE_LIMIT_MAX) return false;
-    entry.timestamps.push(now);
-    return true;
-}
-
-const rateLimitCleanupTimer = setInterval(() => {
-    const now = Date.now();
-    for (const [ip, entry] of rateLimitMap) {
-        entry.timestamps = entry.timestamps.filter(t => now - t < RATE_LIMIT_WINDOW);
-        if (entry.timestamps.length === 0) rateLimitMap.delete(ip);
-    }
-    if (rateLimitMap.size > 10_000) rateLimitMap.clear();
-}, 5 * 60 * 1000);
-rateLimitCleanupTimer.unref?.();
+const checkRateLimit = createRateLimit(30);
 const CACHE_TTL = 4 * 60 * 60 * 1000; // 4h (an AFD is stable until the next issuance)
 const CACHE_MAX = 300;
 
@@ -78,29 +55,6 @@ function sharedVerdict(entry, office, currentId) {
         updated: entry.updated ?? null,
         ...(entry.trivial ? { trivial: true } : {}),
     };
-}
-
-function paragraphs(text) {
-    return String(text || '')
-        .split(/\n\s*\n+/)
-        .map(p => p.replace(/\s+/g, ' ').trim())
-        .filter(Boolean);
-}
-
-function normPara(p) {
-    return p.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
-}
-
-// Paragraphs present in the current AFD but not the previous one (added or
-// reworded), skipping short lines, headers, signatures and "None." noise.
-export function changedParagraphs(prevText, currText) {
-    const prevSet = new Set(paragraphs(prevText).map(normPara));
-    return paragraphs(currText).filter(p => {
-        if (/^\$\$|^&&/.test(p)) return false;
-        const n = normPara(p);
-        if (n.length < 60) return false; // headers, short lines, "none", TAF stubs
-        return !prevSet.has(n);
-    });
 }
 
 // ── The changelog core ───────────────────────────────────────────────
@@ -192,7 +146,7 @@ export default async function handler(req, res) {
         return sendError(res, 400, 'invalid_id', 'Invalid id');
     }
 
-    const clientIp = req.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown';
+    const clientIp = clientAddress(req);
     if (!checkRateLimit(clientIp)) {
         return sendError(res, 429, 'rate_limited', 'Too many requests. Please try again later.');
     }

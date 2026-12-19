@@ -50,6 +50,7 @@ import { isUntranslatable } from '../docs/js/untranslatable.js';
 import { renderOfficePage, escHtml, officeTitle } from '../scripts/build-offices.mjs';
 import { ASSET_PLACEHOLDERS } from '../scripts/app-shell.mjs';
 import { fetchAFDList, fetchAFDProduct, productUrlFromItem } from './_utils.js';
+import { changedParagraphs } from './_changed-paragraphs.js';
 import { regexTranslate } from './_afd-sections.js';
 import { renderEditionMarkdown } from './_edition-markdown.js';
 import {
@@ -444,36 +445,24 @@ export function withDateModified(html, pageId, issuanceTime) {
 // object so a caller can never render the HTML twin and forget the Markdown one.
 const EMPTY_CHANGELOG = Object.freeze({ html: '', markdown: '' });
 
-// Deterministic "what changed" one-liner — reuses changedParagraphs from
-// api/changelog.js (dynamically imported so its `ai` dependency can never
-// break the baked fallback) but NEVER calls the AI summarizer.
-async function deterministicChangelog(code, items, currText) {
+// The predecessor is optional. Catch its failure here so it is safe to
+// start alongside the current edition even when that edition fails first.
+async function fetchPrevious(item, deadline) {
     try {
-        if (!Array.isArray(items) || items.length < 2) return EMPTY_CHANGELOG;
-        const prevUrl = productUrlFromItem(items[1]);
-        if (!prevUrl) return EMPTY_CHANGELOG;
-        const prev = await fetchAFDProduct(prevUrl, { signal: AbortSignal.timeout(5000) });
-        return await changelogLines(code, prev, currText);
+        const url = productUrlFromItem(item);
+        if (!url) return null;
+        // An optional revision line must not hold the forecast for five seconds.
+        const signal = AbortSignal.any([deadline, AbortSignal.timeout(1500)]);
+        return await fetchAFDProduct(url, { signal });
     } catch (err) {
         console.warn('office-page: changelog line skipped:', err?.message || err);
-        return EMPTY_CHANGELOG;
+        return null;
     }
 }
 
-// The same line from an edition already in hand (the store's predecessor).
-export async function changelogFromPrevious(code, prev, currText) {
-    try {
-        return await changelogLines(code, prev, currText);
-    } catch (err) {
-        console.warn('office-page: changelog line skipped:', err?.message || err);
-        return EMPTY_CHANGELOG;
-    }
-}
-
-async function changelogLines(code, prev, currText) {
+function changelogFromPrevious(code, prev, currText) {
     const prevText = typeof prev?.productText === 'string' ? prev.productText : '';
     if (!prevText) return EMPTY_CHANGELOG;
-    const { changedParagraphs } = await import('./changelog.js');
     const n = changedParagraphs(prevText, currText).length;
     if (n === 0) return EMPTY_CHANGELOG;
     const tz = OFFICE_TIMEZONES[code] || 'America/Los_Angeles';
@@ -500,17 +489,20 @@ async function changelogLines(code, prev, currText) {
 //   fromStore }. `wantExtras` starts the shared-store reads for the edition's
 // AI translation and changelog sentence as soon as its id is known. The live
 // path throws on any NWS problem (→ the caller's baked fallback).
-export async function storeEdition(code, wantExtras) {
+export async function storeEdition(code, wantExtras, { revisions = true } = {}) {
     const stored = await readRenderableEdition(code);
     if (!stored) return null;
     const { current } = stored;
     const extrasPending = wantExtras ? fetchBootExtras(code, current.id) : null;
-    const changelog = stored.previous ? await changelogFromPrevious(code, stored.previous, current.productText) : EMPTY_CHANGELOG;
+    const changelog = revisions ? changelogFromPrevious(code, stored.previous, current.productText) : EMPTY_CHANGELOG;
     return { product: current, changelog, extrasPending, fromStore: true };
 }
 
-export async function liveEdition(code, wantExtras) {
-    const items = await fetchAFDList(code, { signal: AbortSignal.timeout(8000) });
+export async function liveEdition(code, wantExtras, { revisions = true } = {}) {
+    // One upstream budget for the whole render, including the list. Giving
+    // each hop a new eight seconds could leave the browser waiting for 16.
+    const signal = AbortSignal.timeout(8000);
+    const items = await fetchAFDList(code, { signal });
     const prodUrl = productUrlFromItem(items[0]);
     if (!prodUrl) throw new Error('no AFD product listed');
     // Boot extras (AI translations + changelog sentence, read from the
@@ -519,14 +511,23 @@ export async function liveEdition(code, wantExtras) {
     // the store's short read timeout.
     const latestId = items[0]?.id || null;
     const extrasPending = wantExtras && latestId ? fetchBootExtras(code, latestId) : null;
-    const prod = await fetchAFDProduct(prodUrl, { signal: AbortSignal.timeout(8000) });
+    const current = fetchAFDProduct(prodUrl, { signal });
+    const previous = revisions && items[1] ? fetchPrevious(items[1], signal) : null;
+    const prod = await current;
     const text = typeof prod?.productText === 'string' ? prod.productText : '';
     if (!text) throw new Error('empty AFD product');
-    const changelog = await deterministicChangelog(code, items, text);
+    const changelog = changelogFromPrevious(code, await previous, text);
     return {
         product: { id: prod?.id || latestId, issuanceTime: prod?.issuanceTime, productText: text },
         changelog, extrasPending, fromStore: false,
     };
+}
+
+// Both pages apply the same freshness and fallback rules. Only the
+// office page needs the predecessor for its deterministic revision line.
+export async function pageEdition(code, { storeRender, wantExtras, revisions = true }) {
+    const stored = storeRender ? await storeEdition(code, wantExtras, { revisions }) : null;
+    return stored || liveEdition(code, wantExtras, { revisions });
 }
 
 export default async function handler(req, res) {
@@ -600,7 +601,7 @@ export default async function handler(req, res) {
     try {
         const boot = wantsBoot(chosen, req.query);
         const wantExtras = boot || aiForAgents;
-        const src = (storeRender ? await storeEdition(code, wantExtras) : null) || await liveEdition(code, wantExtras);
+        const src = await pageEdition(code, { storeRender, wantExtras });
         const { product, changelog, extrasPending } = src;
         const text = product.productText;
         const extras = extrasPending ? await extrasPending : null;

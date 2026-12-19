@@ -4,9 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// api/home.js reaches api/office-page.js, which dynamically imports
-// api/changelog.js (→ `ai` at module scope). Mock it so this suite is
-// hermetic and can never hit the AI Gateway.
+// A regression that calls the model must never spend credits in tests.
 mock.module('ai', () => ({
     generateText: async () => { throw new Error('home must never call AI'); },
 }));
