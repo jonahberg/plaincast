@@ -17,7 +17,7 @@ const TOP = /^(Messages|Synopsis)$/;
 const MAJOR = /\b(?:life[- ]threatening|destructive|damaging winds?|flash flood\w*|(?:major|significant|widespread|severe) flood\w*|tornado\w*|hurricane\w*|typhoon\w*|storm surge|blizzard\w*|dangerous heat|extreme heat|red flag warning|critical fire weather|ice storm|atmospheric river|evacuat\w*|whiteouts?)\b/i;
 const IMPACT = /\b(?:warnings?|watches|watch|severe|stronger storm|heavy (?:rain\w*|snow\w*)|flood\w*|landslides?|debris flows?|mudslides?|freezing rain|excessive heat|dangerous|hazardous|high surf|winter storm|high winds?|wildfires?)\b/i;
 const LOW = /\b(?:no|none|not|unlikely|without|little|low (?:chance|risk)|minimal|limited|diminish\w*|end(?:ed|ing)|expir\w*|cancel\w*|yesterday|previously)\b/i;
-const CAVEAT = /\b(?:uncertain\w*|remains? unclear|models? (?:disagree|diverge)|low confidence|confidence (?:remains|is) low|(?:could|may) (?:still |well )?change)\b/i;
+const CAVEAT = /\b(?:remains? tricky|uncertain\w*|remains? unclear|models? (?:disagree|diverge)|low confidence|confidence (?:remains|is) low|(?:could|may) (?:still |well )?change)\b/i;
 const DEPENDENT = /^(?:along with|it|they|these|this|those|such|also|however|otherwise|therefore|additionally|the latter|that|he|she)\b/i;
 
 function priority(s) {
@@ -41,12 +41,44 @@ function sentences(section, tz) {
                 || /(?:\b(?:TAF|PWAT|QPF|CAPE|HREF|mb|dam|decameters?)\b|^\d+\/|\*\*|&&|[<>]{2})/i.test(raw)) continue;
             const plain = translateToPlainEnglish(raw, tz).replace(/<[^>]+>/g, '')
                 .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+                .replace(/\bNew Years (Day|Eve)\b/gi, 'New Year’s $1')
+                .replace(/\b(flooding|wind damage) issues\b/gi, '$1')
+                .replace(/\bmid- (morning|afternoon|evening)\b/gi, 'mid-$1')
                 .replace(/\s+/g, ' ').trim();
             if (!plain || plain.length > 310 || !/^[A-Za-z0-9]/.test(plain)) continue;
             lines.push(/[.!?]$/.test(plain) ? plain : plain + '.');
         }
     }
     return lines;
+}
+
+// Long sentences often need every clause to retain the "where" and
+// "possibly". Give them a topic heading and keep the sentence underneath.
+// No severity, time or location is inferred from an office name.
+function topicHeading(lead) {
+    if (LOW.test(lead)) return '';
+    const topics = [
+        [/\bflash flooding\b/i, 'Flash flooding'],
+        [/\bfire weather\b/i, 'Fire weather'],
+        [/\b(?:rain\w*|showers?)\b.*\bsnow\w*\b/i, 'Rain and snow'],
+        [/\bflood\w*\b.*\bwind\w*\b/i, 'Flooding and wind'],
+        [/\b(?:rain\w*|showers?)\b.*\bflood\w*\b|\bflood\w*\b.*\brain\w*\b/i, 'Rain and flooding'],
+        [/\b(?:wind\w*|gusts?)\b.*\bsnow\w*\b|\bsnow\w*\b.*\bwind\w*\b/i, 'Snow and wind'],
+        [/\bstorm\w*\b.*\bsnow\w*\b/i, 'Storms and snow'],
+        [/\b(?:fog|foggy)\b/i, 'Fog'],
+        [/\bcoastal low\b/i, 'Low pressure near the coast'],
+        [/\b(?:dry|drier)\b.*\b(?:warm|above average)\b/i, 'Dry weather and warmth'],
+        [/\b(?:dry|drier)\b.*\brain\b/i, 'Dry weather and rain chances'],
+        [/\b(?:dry|drier)\b/i, 'Dry weather'],
+        [/\bthunderstorms?\b/i, 'Thunderstorms'],
+        [/\bflood\w*\b/i, 'Flooding'],
+        [/\b(?:rain\w*|showers?)\b/i, 'Rain'],
+        [/\bsnow\w*\b/i, 'Snow'],
+        [/\bheat\b/i, 'Heat'],
+        [/\b(?:wind\w*|gusts?)\b/i, 'Wind'],
+    ];
+    const topic = topics.find(([pattern]) => pattern.test(lead))?.[1];
+    return topic ? 'The outlook for ' + topic.toLowerCase() : '';
 }
 
 export function fallbackBrief(sections, tz) {
@@ -62,22 +94,33 @@ export function fallbackBrief(sections, tz) {
         (priority(s) === 3 && /\b(?:expected|likely|warning|forecast|dangerous|prepare|imminent|ongoing|possible)\b/i.test(s)))
         .sort((a, b) => priority(b) - priority(a));
     const lead = ranked[0];
-    const other = ranked.find(s => s !== lead && main.includes(s) && s.length <= 200);
+    const other = ranked.find(s => s !== lead && main.includes(s) && s.length <= 200 && (!CAVEAT.test(s) || priority(s)));
     // Never put a less important sentence in larger type simply because
-    // it is shorter. Long leads use the place as the heading.
+    // it is shorter. Long leads keep their full wording under a topic.
     // A qualified impact after a complete forecast clause can stand on its
     // own, but only with its uncertainty intact in the very next sentence.
     const split = lead.match(/^(.{12,93}\b(?:is|are) expected [^,]+), possibly with ([^,]+)\.$/i);
     const title = lead.length <= 100 && !/\bas well\b/i.test(lead) ? lead : '';
-    const headline = title ? title.replace(/\.$/, '') : split?.[1] || '';
+    const headline = title ? title.replace(/\.$/, '') : split?.[1] || topicHeading(lead);
     let summary = title === lead ? other || '' : lead;
     if (!title && split) {
         const detail = split[2];
         summary = 'Possible impacts include ' + detail + '.';
         if (other && summary.length + other.length < 290) summary += ' ' + other;
+        const now = front[0];
+        if (now && now !== lead && now !== other && /\b(today|tonight|weekend)\b/i.test(now)
+            && /\bstorm\b.*\blater next week\b/i.test(split[1]) && now.length + summary.length <= 250) {
+            summary = now + (other ? ' ' + other : '') + ' Next week’s storm could bring ' + detail + '.';
+        }
     }
-    if (!headline && other && summary.length + other.length < 290) summary += ' ' + other;
+    if (!title && !split && other && summary.length + other.length < 290) summary += ' ' + other;
+    // For a long mixed-precipitation outlook, keep the time and the
+    // uncertainty together. Don't turn 'may change' into 'will change'.
+    const mix = lead.match(/\brain\b.*?\b(?:changing|change|turning|turn) to snow (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)( night| morning| afternoon| evening)?(?=[,.])/i);
+    const mixedTitle = mix && !LOW.test(lead.slice(0, mix.index + mix[0].length)) && !/\b(?:not|never|unlikely|before|after|until|except|only)\b/i.test(mix[0])
+        ? 'Rain could turn to snow ' + mix[1] + (mix[2] || '') : '';
     const watch = pool.find(s => s !== title && !summary.includes(s) && s.length <= 210
+        && !/\b(?:necessitates|axis of|ensemble|guidance|deterministic|synoptic|smeared|forcing|aloft)\b/i.test(s)
         && CAVEAT.test(s) && /\b(?:rain\w*|snow\w*|flood\w*|storm\w*|winds?|heat|temperatures?|ice|fog|timing|track)\b/i.test(s)
         && !/\b(?:its|this|that|their|these|those)\b/i.test(s)) || '';
     // Keep a preliminary accumulation forecast inseparable from the
@@ -91,5 +134,5 @@ export function fallbackBrief(sections, tz) {
             }
         }
     }
-    return { headline, summary, watch };
+    return { headline: (!title && mixedTitle) || headline, summary, watch };
 }

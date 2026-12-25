@@ -68,7 +68,9 @@ The current rainfall forecast calls for 3-6 inches at lower elevations. This pre
         for (const day of readdirSync(fixtures).filter(f => f.startsWith('live-'))) {
             for (const file of readdirSync(new URL(day + '/', fixtures)).filter(f => f.endsWith('.json'))) {
                 const { productText } = JSON.parse(readFileSync(new URL(day + '/' + file, fixtures)));
-                const copy = read(briefOf(productText));
+                const result = briefOf(productText);
+                expect(result.headline.length).toBeGreaterThan(8);
+                const copy = read(result);
                 expect(copy.length).toBeGreaterThan(12);
                 expect(copy).not.toMatch(/https?:|&&|\$\$|^Issued at|^Updated at|<strong>|decameter/i);
                 for (const n of copy.match(/\d+/g) || []) expect(productText).toContain(n);
@@ -94,4 +96,25 @@ test('boot carries the brief as text, excluding unrelated fields', () => {
     expect(from({ evidence: ['raw'] })).toEqual(brief);
     expect(from({ watch: 3 })).toBeUndefined();
     expect(from({ headline: '<script>' })).toBeUndefined();
+});
+
+test('a long Chicago message preserves mixed precipitation, timing and uncertainty', () => {
+    const b = briefOf(`.KEY MESSAGES...
+- Rain may begin Saturday afternoon in some areas, possibly mixing with then changing to snow Saturday night, before ending early Sunday. The snow amount remains uncertain.
+- Otherwise dry.
+.DISCUSSION...
+The uncertainty in placement necessitates probabilities smeared over a large area.`);
+    expect(b.headline).toBe('Rain could turn to snow Saturday night');
+    expect(b.summary).toContain('in some areas');
+    expect(b.watch).toBe('The snow amount remains uncertain.');
+    const no = briefOf('.SYNOPSIS...\nThe latest forecast suggests rain is not changing to snow Saturday night, despite earlier weather reports in parts of Illinois.');
+    expect(no.headline).not.toContain('could turn');
+});
+
+test('a second, later storm stays separate from the near-term forecast', () => {
+    const b = briefOf(`.SYNOPSIS...
+Temperatures rise this weekend. Coastal flooding is possible. A much stronger storm is expected later next week through New Years Day, possibly with periods of heavy rain and significant flooding issues.`);
+    expect(b.headline).toContain('New Year’s Day');
+    expect(b.summary).toContain('this weekend');
+    expect(b.summary).toContain('Next week’s storm could bring');
 });
