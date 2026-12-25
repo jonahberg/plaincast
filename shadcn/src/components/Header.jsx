@@ -1,10 +1,10 @@
 import { CloudSun, Github, Keyboard, LocateFixed, Moon, Newspaper, Share2, Sun } from 'lucide-react';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { OFFICE_NAMES } from '@data/offices.js';
 import { OFFICE_GROUPS } from '@/lib/offices-groups';
 import { findNearestOffice } from '@/lib/nws';
-import { officeTitle } from '@/lib/seo';
+import { onDemand, useOnDemand } from '@/lib/on-demand';
 import { prefetchToasts, toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -19,8 +19,11 @@ import {
 } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
+const loadShare = onDemand(() => import('@/components/ShareDialog'));
+const prefetchShare = () => loadShare().catch(() => {});
+
 export function Header({
-    office, shareUrl, onOfficeChange, onShowKbd, onKbdIntent, theme, onToggleTheme, selectRef,
+    office, shareUrl, issuedAt, brief, onOfficeChange, onShowKbd, onKbdIntent, theme, onToggleTheme, selectRef,
     pickerOpen, onPickerOpenChange,
 }) {
     // After a pick, focus must NOT return to the trigger: a focused trigger
@@ -32,22 +35,20 @@ export function Header({
         onOfficeChange(code);
     };
 
-    const share = async () => {
-        const title = officeTitle(OFFICE_NAMES[office]);
-        if (navigator.share) {
-            try {
-                await navigator.share({ title, url: shareUrl });
-                return;
-            } catch (e) {
-                if (e.name === 'AbortError') return; // user closed the sheet
-            }
+    const [shareOpen, setShareOpen] = useState(false);
+    const shareTrigger = useRef(null);
+    const shareChunk = useOnDemand(loadShare, shareOpen);
+    const ShareDialog = shareChunk.mod?.ShareDialog;
+    useEffect(() => setShareOpen(false), [shareUrl]);
+    useEffect(() => {
+        if (shareOpen && shareChunk.error) {
+            toast.error('Couldn’t open sharing. Try again.');
+            setShareOpen(false);
         }
-        try {
-            await navigator.clipboard.writeText(shareUrl);
-            toast.success('Link copied', { description: shareUrl });
-        } catch (e) {
-            toast.error("Couldn't copy the link");
-        }
+    }, [shareOpen, shareChunk.error]);
+    const share = () => {
+        if (shareChunk.error) shareChunk.retry();
+        setShareOpen(true);
     };
 
     const locate = () => {
@@ -76,8 +77,7 @@ export function Header({
             {/* Aligned to the 46rem reading column. Phone budget: icon-only
                 wordmark, the National Desk as an icon in the site nav's slot,
                 a flexible picker (the office name only; the h1 below carries
-                the code), and locate/share/theme. Share steps out below
-                375px, where four 44px targets would leave the picker no room;
+                the code), and locate/share/theme.
                 shortcuts + GitHub return at sm (the footer carries the GitHub
                 link at every width). The picker flexes to whatever the column
                 leaves (capped at 14rem); at md+, where the text nav replaces
@@ -85,7 +85,7 @@ export function Header({
                 office names still fit it. On a touch screen the last icon's
                 target runs into the gutter, as the wordmark's does on the
                 left, so both glyphs sit on the column edge. */}
-            <div className="mx-auto flex h-14 max-w-reading items-center gap-2 px-4 sm:px-6">
+            <div className="mx-auto flex h-14 max-w-reading items-center gap-2 max-[374px]:gap-0 px-4 sm:px-6">
                 <a href="/" className="flex shrink-0 items-center gap-2 font-semibold pointer-coarse:-ml-3 pointer-coarse:min-h-11 pointer-coarse:px-3" aria-label="Plaincast home">
                     <CloudSun className="size-5" aria-hidden="true" />
                     <span className="hidden sm:inline">Plaincast</span>
@@ -168,8 +168,9 @@ export function Header({
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <Button
-                                variant="ghost" size="icon" onClick={share} aria-label="Share forecast link" className="max-[374px]:hidden md:size-8 pointer-coarse:size-11"
-                                onPointerEnter={prefetchToasts} onPointerDown={prefetchToasts} onFocus={prefetchToasts}
+                                ref={shareTrigger} variant="ghost" size="icon" onClick={share} aria-label="Share forecast" aria-haspopup="dialog"
+                                className="md:size-8 pointer-coarse:size-11"
+                                onPointerEnter={prefetchShare} onPointerDown={prefetchShare} onFocus={prefetchShare}
                             >
                                 <Share2 />
                             </Button>
@@ -213,6 +214,10 @@ export function Header({
                     </Tooltip>
                 </div>
             </div>
+            {shareOpen && ShareDialog && (
+                <ShareDialog office={office} shareUrl={shareUrl} brief={brief} issuedAt={issuedAt}
+                    trigger={shareTrigger} onClose={() => setShareOpen(false)} />
+            )}
         </header>
     );
 }

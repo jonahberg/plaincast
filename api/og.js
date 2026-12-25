@@ -17,6 +17,10 @@ import { ImageResponse } from '@vercel/og';
 import { OFFICE_NAMES, OFFICE_TIMEZONES } from '../docs/js/offices.js';
 import { fetchAFDList, fetchAFDProduct, productUrlFromItem } from './_utils.js';
 import { extractLede, regexTranslate, sectionHealth } from './_afd-sections.js';
+import { pickTranslations } from './_boot.js';
+import { sharedGet, translationKey } from './_shared-cache.js';
+import { parseSections } from '../shadcn/src/lib/afd.js';
+import { fallbackBrief } from '../shadcn/src/lib/brief.js';
 import { formatInZone } from '../shadcn/src/lib/format.js';
 
 // ─── Card identity: the shadcn look (DESIGN.md, current) ────────────
@@ -27,7 +31,7 @@ const BACKGROUND = '#ffffff';   // --background oklch(1 0 0)
 const FOREGROUND = '#0a0a0a';   // --foreground oklch(0.145 0 0)
 const MUTED = '#737373';        // --muted-foreground oklch(0.556 0 0)
 const BORDER = '#e5e5e5';       // --border oklch(0.922 0 0)
-const SECONDARY = '#f5f5f5';    // --secondary oklch(0.97 0 0)
+
 const WIDTH = 1200;
 const HEIGHT = 630;
 
@@ -98,64 +102,43 @@ export function buildDateline(issuanceTime, office) {
 
 // ─── buildCardElement ───────────────────────────────────────────────
 // Pure satori element tree (object form — no JSX in this repo), exported so
-// tests can assert card content without rasterizing. Layout: masthead
-// wordmark over a hairline rule, centered city + small-caps dateline +
-// takeaway deck, hairline rule over the plaincast.live folio.
-export function buildCardElement({ city, dateline, takeaway }) {
+// tests can assert card content without rasterizing. Keep the office and
+// timestamp in their own rows so the headline has the full width.
+export function buildCardElement({ city, dateline, headline, takeaway }) {
     const div = (style, children) => ({ type: 'div', props: { style, children } });
-    return div(
-        {
-            width: '100%',
-            height: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            backgroundColor: BACKGROUND,
-            color: FOREGROUND,
-            padding: '60px 72px',
-            fontFamily: 'Geist',
-            fontWeight: 400,
-        },
-        [
-            // Header: wordmark + an outline badge, like the site header.
-            div({ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }, [
-                div({ fontSize: 36, fontWeight: 600, letterSpacing: '-0.8px' }, 'Plaincast'),
-                div({
-                    display: 'flex',
-                    fontSize: 20,
-                    fontWeight: 600,
-                    color: FOREGROUND,
-                    backgroundColor: SECONDARY,
-                    border: `1px solid ${BORDER}`,
-                    borderRadius: 8,
-                    padding: '6px 14px',
-                }, 'Forecast discussion'),
-            ]),
-            // Centerpiece: city, dateline, takeaway.
-            div({ display: 'flex', flexDirection: 'column', flexGrow: 1, justifyContent: 'center' }, [
-                div({ fontSize: 84, fontWeight: 600, letterSpacing: '-2.5px', lineHeight: 1.05 }, city),
-                div({ marginTop: 16, fontSize: 24, color: MUTED }, dateline),
-                div({ display: 'block', marginTop: 28, fontSize: 34, lineHeight: 1.4, letterSpacing: '-0.3px', lineClamp: 3 }, takeaway),
-            ]),
-            // Footer: border-top, site name + what it is.
-            div({
-                display: 'flex',
-                justifyContent: 'space-between',
-                paddingTop: 22,
-                borderTop: `1px solid ${BORDER}`,
-                fontSize: 21,
-                color: MUTED,
-            }, [
-                div({ display: 'flex' }, 'plaincast.live'),
-                div({ display: 'flex' }, 'NWS forecasts in plain English'),
-            ]),
-        ]
-    );
+    const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between' };
+    const headlineSize = !headline ? 72 : headline.length > 70 ? 50 : headline.length > 50 ? 56 : 62;
+    const body = [];
+    if (headline) body.push(div({ fontSize: 26, fontWeight: 600, marginBottom: 14 }, city));
+    body.push(div({
+        display: 'block', fontSize: headlineSize, letterSpacing: '-1.8px', fontWeight: 600,
+        lineClamp: 3, lineHeight: 1.09,
+    }, headline || city));
+    if (takeaway) body.push(div({
+        display: 'block', marginTop: 20, lineHeight: 1.32, lineClamp: 3,
+        fontSize: headline ? 30 : 34, color: '#404040',
+    }, takeaway));
+    return div({
+        width: '100%', height: '100%', padding: '40px 64px',
+        display: 'flex', flexDirection: 'column', fontFamily: 'Geist', fontWeight: 400,
+        backgroundColor: BACKGROUND, color: FOREGROUND,
+    }, [
+        div({ ...row, paddingBottom: 16, borderBottom: '3px solid ' + FOREGROUND }, [
+            div({ fontSize: 42, fontWeight: 600, letterSpacing: '-1.2px' }, 'Plaincast'),
+            div({ fontSize: 22, color: MUTED }, dateline),
+        ]),
+        div({ display: 'flex', flexDirection: 'column', flexGrow: 1, justifyContent: 'center' }, body),
+        div({ ...row, paddingTop: 18, borderTop: '2px solid ' + BORDER, fontSize: 22 }, [
+            div({ color: '#0f766e', fontWeight: 600 }, 'plaincast.live'),
+            div({ color: MUTED }, 'Based on the National Weather Service discussion'),
+        ]),
+    ]);
 }
 
 // ─── renderCardPng ──────────────────────────────────────────────────
-export async function renderCardPng({ city, dateline, takeaway }) {
+export async function renderCardPng({ city, dateline, headline, takeaway }) {
     const [geistRegular, geistSemiBold] = loadFonts();
-    const image = new ImageResponse(buildCardElement({ city, dateline, takeaway }), {
+    const image = new ImageResponse(buildCardElement({ city, dateline, headline, takeaway }), {
         width: WIDTH,
         height: HEIGHT,
         fonts: [
@@ -203,10 +186,17 @@ export default async function handler(req, res) {
             console.warn(`[og] AFD format drift: ${office} parsed 0 sections (format=${health.format})`);
         }
 
-        const takeaway = clampTakeaway(extractLede(text)) || FALLBACK_TAKEAWAY;
+        // A crawler may read a validated brief, never trigger a translation.
+        // Cold cache uses the same sentence selection as the reader's page.
+        const productId = id || item.id || item['@id']?.split('/').pop();
+        const entry = await sharedGet(translationKey(office, productId));
+        const brief = pickTranslations(entry, office, productId, text).brief
+            || fallbackBrief(parseSections(text).sections, OFFICE_TIMEZONES[office]);
+        const headline = brief?.headline;
+        const takeaway = brief ? brief.summary : clampTakeaway(extractLede(text)) || FALLBACK_TAKEAWAY;
         const dateline = buildDateline(prod?.issuanceTime, office);
 
-        const png = await renderCardPng({ city, dateline, takeaway });
+        const png = await renderCardPng({ city, dateline, headline, takeaway });
         res.setHeader('Content-Type', 'image/png');
         res.setHeader('Cache-Control', id
             ? 'public, s-maxage=86400, stale-while-revalidate=2592000'

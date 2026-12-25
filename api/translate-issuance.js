@@ -10,6 +10,7 @@ import { displayKey, translatableSections } from './_translatable.js';
 import { annotateZuluTimes, stripHeaderStamp } from './_forecast-time.js';
 import { sanitizeTranslation } from './_translation-output.js';
 import { buildSystemPrompt } from './_translation-prompt.js';
+import { cleanBrief, editorialPrompt, editorialSections, readEditorialResult } from './_editorial.js';
 import { getSnapshot, putSnapshot } from './_snapshots.js';
 import { sendError } from './_errors.js';
 import { sharedGet, sharedSetReported, translationKey, TRANSLATION_TTL } from './_shared-cache.js';
@@ -17,7 +18,7 @@ import { clientAddress, createRateLimit } from './_rate-limit.js';
 import { MODEL, PROVIDER_OPTIONS, logModelCall } from './_model.js';
 import { createColdBudget, overCapacityError, rejectUnknownParams, sendOverCapacity } from './_query-guard.js';
 import { PRETRANSLATE, switchOn } from './_store.js';
-import { storeReusedSection, withReusedSections } from './_section-reuse.js';
+import { briefHash, findReusedBrief, storeReusedBrief, storeReusedSection, withReusedSections } from './_section-reuse.js';
 
 // Instance-wide cap on cold model calls per minute (each cold issuance costs
 // one call per section, so it is charged sections.length at once).
@@ -61,7 +62,9 @@ function completeStoredPayload(entry, office, id) {
     if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
     const values = Object.values(s);
     if (values.length === 0 || !values.every(v => typeof v === 'string' && v)) return null;
-    return entry;
+    const { brief: storedBrief, ...payload } = entry;
+    const brief = cleanBrief(storedBrief);
+    return brief ? { ...payload, brief } : payload;
 }
 
 // Which sections are translated, and under which key (pure; shared with the
@@ -83,21 +86,26 @@ export { displayKey, translatableSections };
 // `maxRetries` (the AI SDK's retry count) is passed only by the poller,
 // which sets 0 so one reserved call is one request; the endpoint keeps the
 // SDK default.
-export async function translateSection({ office, issuanceTime, key, text, maxRetries }) {
+export async function translateSection({ office, issuanceTime, key, text, maxRetries, editorial, onBrief }) {
     try {
         const result = await generateText({
             model: MODEL,
             providerOptions: PROVIDER_OPTIONS,
-            system: buildSystemPrompt({ section: key, office, issuanceTime, text }),
-            prompt: annotateZuluTimes(stripHeaderStamp(text), office, issuanceTime),
-            maxOutputTokens: 2048,
+            system: buildSystemPrompt({ section: key, office, issuanceTime, text, editorial }) + (editorial?.system || ''),
+            prompt: editorial?.prompt ?? annotateZuluTimes(stripHeaderStamp(text), office, issuanceTime),
+            maxOutputTokens: editorial ? 2816 : 2048,
             abortSignal: AbortSignal.timeout(15000),
             ...(maxRetries === undefined ? {} : { maxRetries }),
         });
         logModelCall('translate-issuance', result);
         if (result.finishReason === 'content-filter') return null;
         // Same output guard as /api/translate, before cache + snapshot.
-        const out = sanitizeTranslation((result.text || '').trim(), { office, issuanceTime });
+        const raw = (result.text || '').trim();
+        const { translation, brief } = editorial
+            ? readEditorialResult(raw, editorial.sources, { office, issuanceTime })
+            : { translation: raw };
+        const out = sanitizeTranslation(translation, { office, issuanceTime });
+        if (out && brief) onBrief?.(brief);
         return out || null;
     } catch (e) {
         return null;
@@ -117,9 +125,21 @@ export async function translateEdition({
     onTranslated = null,
     maxRetries,
 }) {
+    // Give one fresh public section the second task. No extra model call,
+    // no charge for a section that would otherwise have been reused.
+    const narrative = editorialSections(sections);
+    const target = narrative.find(s => !s.reused && /^(Messages|Synopsis)$/.test(s.key))
+        || narrative.find(s => !s.reused);
+    const hash = onTranslated ? briefHash(office, issuanceTime, narrative) : null;
+    const previous = !target && hash ? findReusedBrief(office, hash) : null;
+    let brief;
     const settled = await Promise.all(sections.map(async (s) => {
         if (typeof s.reused === 'string' && s.reused) return { key: s.key, text: s.reused };
-        const text = await translateSection({ office, issuanceTime, key: s.key, text: s.text, maxRetries });
+        const text = await translateSection({
+            office, issuanceTime, key: s.key, text: s.text, maxRetries,
+            editorial: s === target ? editorialPrompt(office, issuanceTime, narrative, s) : null,
+            onBrief: value => { brief = value; },
+        });
         if (text && onTranslated) {
             try { await onTranslated(s, text); } catch { /* reuse is an optimisation */ }
         }
@@ -133,7 +153,9 @@ export async function translateEdition({
         throw Object.assign(new Error('all sections failed'), { statusCode: 502, publicMessage: 'Translation unavailable' });
     }
     const complete = Object.keys(translations).length === sections.length;
-    return { office, id, issuanceTime, productText, sections: translations, complete };
+    if (previous) brief = await previous;
+    if (complete && hash && target && brief) await storeReusedBrief(office, hash, brief);
+    return { office, id, issuanceTime, productText, sections: translations, complete, ...(brief ? { brief } : {}) };
 }
 
 // A COMPLETE result is kept in this instance's memory, the durable

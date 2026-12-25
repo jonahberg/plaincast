@@ -172,6 +172,56 @@ describe('GET /api/translate-issuance', () => {
         expect(res.headers['cache-control']).toContain('s-maxage=86400');
     });
 
+    it('generates the brief inside one section request and reuses it for an aviation-only update', async () => {
+        const brief = {
+            headline: 'Dry weather into the weekend',
+            summary: 'Patchy fog may develop along the coast after midnight.',
+            watch: '',
+        };
+        const evidence = [
+            'A dry pattern holds through the weekend',
+            'patchy fog developing along the coast after midnight',
+        ];
+        const backend = memoryBackend();
+        __setSharedCacheBackendForTests(backend);
+        const previous = process.env.PLAINCAST_PRETRANSLATE;
+        process.env.PLAINCAST_PRETRANSLATE = '1';
+        try {
+            const calls = [];
+            mockGenerateText = async args => {
+                calls.push(args);
+                const text = args.system.includes('Section name for context: Synopsis')
+                    ? JSON.stringify({ translation: 'Dry through the weekend.', brief: { ...brief, evidence } })
+                    : 'Plain weather.';
+                return { text, finishReason: 'stop' };
+            };
+            const load = async () => {
+                const id = freshId();
+                mockList = [{ id }];
+                const res = createRes();
+                await handler(createReq({ office: 'LOX', id }), res);
+                expect(res.statusCode).toBe(200);
+                expect(res.body.brief).toEqual(brief);
+                expect(res.body.sections.Synopsis).toBe('Dry through the weekend.');
+                expect(backend.peek(translationKey('LOX', id)).brief).toEqual(brief);
+                expect(mockSnapshots[`LOX|${id}`].brief).toEqual(brief);
+            };
+            await load();
+            expect(calls).toHaveLength(3);
+            expect(calls.filter(c => c.system.includes('"evidence"'))).toHaveLength(1);
+            expect(calls[0].prompt).toContain('patchy fog');
+            expect(calls[0].prompt).not.toContain('VFR');
+            mockProductText = AFD_TEXT.replace('VFR conditions', 'MVFR conditions');
+            mockIssuanceTime = '2026-03-24T20:30:00+00:00';
+            await load();
+            expect(calls).toHaveLength(4);
+            expect(calls[3].system).toContain('Section name for context: Aviation');
+        } finally {
+            if (previous === undefined) delete process.env.PLAINCAST_PRETRANSLATE;
+            else process.env.PLAINCAST_PRETRANSLATE = previous;
+        }
+    });
+
     it('serves the second request from cache without touching the model', async () => {
         const id = freshId();
         mockList = [{ id }];

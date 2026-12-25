@@ -18,11 +18,10 @@ export function Explainer() {
                     What is an Area Forecast Discussion?
                 </AccordionTrigger>
                 <AccordionContent className="max-w-[65ch] leading-6 text-muted-foreground">
-                    Area Forecast Discussions are the real forecasts, written 3 to 4 times daily
-                    by NWS meteorologists reading the models and interpreting what they mean for
-                    your area. They offer far deeper insight than any weather app, but they're
-                    written in dense meteorological shorthand. Plaincast translates them into
-                    plain English, with every jargon term explained.
+                    National Weather Service meteorologists explain the reasoning behind their regional forecast
+                    several times a day. They describe what changed, where models disagree and which places
+                    could see different conditions. Choose Original in any section to read their words
+                    and tap an underlined term for its definition.
                 </AccordionContent>
             </AccordionItem>
         </Accordion>

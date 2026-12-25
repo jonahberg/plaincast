@@ -1,5 +1,4 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
 
 import { OFFICE_TIMEZONES } from '@data/offices.js';
 import { sectionDomId, translateToPlainEnglish } from '@/lib/afd';
@@ -14,8 +13,7 @@ import { JargonText } from '@/components/JargonText';
 //
 // The plain tab's text, in order of preference:
 //   1. A translation already in hand (the server embedded the edition's
-//      translations — src/lib/boot.js): the FIRST render is the AI text with
-//      "via Claude", so nothing swaps while the reader scrolls.
+//      translations — src/lib/boot.js): the FIRST render is the AI text, so nothing swaps while the reader scrolls.
 //   2. The edition's translation map (one shared, CDN-cached GET), requested
 //      on mount and applied to every section it covers when it resolves.
 //   3. Only for a section the map does not cover: the per-section POST (a
@@ -102,7 +100,7 @@ export const ForecastSection = memo(function ForecastSection({
         <section
             ref={(el) => { cardRef.current = el; sectionRef(el); }}
             id={sectionDomId(section.key)}
-            className="scroll-mt-20 border-t py-10"
+            className="scroll-mt-20 border-t py-8 sm:py-10"
         >
             <Tabs defaultValue="plain" className="gap-0">
                 <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
@@ -116,39 +114,15 @@ export const ForecastSection = memo(function ForecastSection({
                             </Badge>
                         )}
                     </h2>
-                    {/* On touch screens a wrapped "via Claude" line sits a full
-                        44px target below the tabs (row gap applies only when
-                        it wraps). */}
                     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:gap-y-5 sm:shrink-0 sm:flex-nowrap">
                         <TabsList className="h-auto min-h-8 max-w-full flex-wrap p-[2px]">
                             <TabsTrigger value="plain" className="tap-target px-2.5 py-1 text-[13px]">Plain English</TabsTrigger>
                             <TabsTrigger value="original" className="tap-target px-2.5 py-1 text-[13px]">Original</TabsTrigger>
                             {changed && <TabsTrigger value="diff" className="tap-target px-2.5 py-1 text-[13px]">What changed</TabsTrigger>}
                         </TabsList>
-                        {/* Beside the Plain English tab it credits (before the
-                            tabs at sm+, after them on phones). Fixed width:
-                            "Summarizing…" → "via Claude" must not shift the
-                            tabs. */}
                         {ai.status !== 'off' && (
-                            <span className="w-[5.75rem] whitespace-nowrap text-xs text-muted-foreground sm:order-first sm:text-right">
-                                {ai.status === 'pending' && (
-                                    <span className="inline-flex items-center gap-1">
-                                        <Loader2 className="size-3 animate-spin" aria-hidden="true" /> Summarizing…
-                                    </span>
-                                )}
-                                {ai.status === 'done' && (
-                                    <span>
-                                        via{' '}
-                                        <a
-                                            className="tap-target underline underline-offset-2 hover:text-foreground"
-                                            href="https://www.anthropic.com/claude/haiku"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                        >
-                                            Claude
-                                        </a>
-                                    </span>
-                                )}
+                            <span className="sr-only">
+                                {ai.status === 'pending' ? 'Summarizing…' : ai.status === 'done' ? 'AI summary' : ''}
                             </span>
                         )}
                     </div>

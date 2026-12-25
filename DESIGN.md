@@ -88,30 +88,18 @@ server-rendered `/national/`, `/about`, `/contact`, `/privacy`, `/developers` an
   - Each has a hairline `border-t` and about 2.5rem of vertical padding.
   - The serif `<h2>` title sits on the left. On the right of the same row sit the
     Plain English / Original / What changed tabs, as a small quiet segmented control,
-    beside a tiny muted "via Claude".
+    with one attribution above the discussion.
   - On phones the tabs drop under the title.
 - **Cards only for UI objects:** active alerts, the National Desk rail and wire, and
   dialogs and popovers. Prose is never boxed. On the trust pages the article is not a card,
   and the National Desk story is a ruled block.
-- **Intro block order:**
-  1. Eyebrow ("Area Forecast Discussion · NWS City (CODE)"; below `sm` just "Area Forecast
-     Discussion", one line — the h1 names the office).
-  2. The serif `<h1>`, with the code muted and lighter.
-  3. **The key takeaway as the lede**, unboxed, in full foreground. It sits under a small
-     "Key takeaway" / "Key messages" eyebrow.
-  4. The sans meta, in two rows. Row 1: issued, forecaster and confidence,
-     `·`-separated; no separator may start a wrapped line. Row 2 is one line
-     at a fixed height from the first frame: the edition picker, then the
-     alert status (nothing while alerts load, a muted "No active alerts", or a
-     foreground link such as "5 active alerts: Coastal Flood Watch, High Surf
-     Advisory +3", condensed to fit by whole names (two names, one, then the count
-     alone, each with an accurate "+N"), never wrapped and never cut mid-word;
-     destructive only while a Severe/Extreme warning is live).
-  5. The "Since the … update" callout: brand left rule, serif, with "See every revision"
-     and RSS beneath.
-  6. The almanac strip: hairline-ruled, one row on desktop and a 3-column grid on phones.
-  7. The quiet "What is an Area Forecast Discussion?" accordion.
-  8. The section nav: text links that scroll sideways on phones.
+- **Intro block order (December 2026):**
+  1. Source and regional office, then a sentence-case headline. A long fallback lead uses the place as the heading.
+  2. Local issue time, edition picker and alert status. The original NWS alerts stay accessible even if the summary is unavailable.
+  3. A brief regional outlook, then an optional note on a specific uncertainty. No global confidence score.
+  4. One meaningful revision or verified quiet update, plus a link to forecast history. RSS lives there and in the footer.
+  5. One attribution for the reading view. Detailed narrative precedes the full synopsis. Almanac and explainer follow the discussion.
+- **History and sharing:** topic filters show revised excerpts in chronological order. The share dialog previews a dated, downloadable clipping containing the same brief.
 - **Nothing painted moves** once the page is on screen (the server embeds the edition, its
   AI translations and the changelog sentence, so the first paint is the finished page):
   - The Active Alerts card is the LAST section, so live alerts arriving append below. It is
@@ -123,15 +111,12 @@ server-rendered `/national/`, `/about`, `/contact`, `/privacy`, `/developers` an
   - The "A newer edition has been issued" notice floats over the bottom of the viewport
     instead of entering the flow above the forecast.
 - **Touch targets:** on a coarse pointer every control has at least a 44×44 CSS px hit area.
-  Compact controls (tabs, intro links, the edition picker, "via Claude") keep their look and grow
+  Compact controls (tabs, intro links, the edition picker, history) keep their look and grow
   an invisible `.tap-target` ::after (`src/index.css`); header buttons, the section nav and footer
   links grow their own box with `pointer-coarse:` utilities. A fine pointer is unchanged.
 - **Footer office index:** below `sm` a collapsed accordion, one 44px row per region opening to a
   two-column list of 44px rows; from `sm` up the multi-column grid. The server-rendered index in
   `#ssr-root` is separate and unchanged.
-- **Confidence is words, never a meter:** "Confidence: low" plus a small neutral dot. The
-  dot's fill steps through foreground opacities (hollow for Low, solid for High). Never a
-  progress bar, and never destructive red.
 - **Headings are sequential:** h1, then h2 (the explainer trigger, "Active alerts", section
   titles, changelog editions), then h3 only beneath an h2.
 

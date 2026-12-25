@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 
 import { OFFICE_NAMES } from '@data/offices.js';
+import { officeFeedHref } from '@/lib/seo';
 import { Skeleton } from '@/components/ui/skeleton';
 
 // The changelog view's frame (back link, title, standfirst) and its loading
@@ -26,14 +27,16 @@ export function ChangelogFrame({ office, onBack, children }) {
                     Back to the forecast
                 </a>
                 <h1 id="changelog-title" className="mt-4 font-serif text-[2rem] leading-[1.1] font-semibold tracking-[-0.02em] text-balance sm:text-[2.5rem]">
-                    Forecast changelog{' '}— {name} <span className="font-normal text-muted-foreground">({office})</span>
+                    {name} forecast history
                 </h1>
                 <p className="mt-3 max-w-[60ch] text-[15px] leading-6 text-muted-foreground">
-                    Every revision to the {name} forecast, newest first — what changed with each update,
-                    and whether the forecasters' confidence rose or fell.
+                    See what changed with each National Weather Service update or compare the original discussions.
                 </p>
             </div>
             {children}
+            <a className="tap-target mt-6 inline-block text-[13px] text-muted-foreground underline underline-offset-4 hover:text-foreground" href={officeFeedHref(office)}>
+                RSS feed for {name}
+            </a>
         </section>
     );
 }

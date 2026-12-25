@@ -21,14 +21,14 @@ Plaincast sets each edition like a fine print publication: plain-English transla
 ### 🤖 AI-Powered Summaries
 Every forecast section is summarized by Claude (Haiku) into natural, readable prose. Not just abbreviation expansion - actual explanation of *why* weather is happening, what the models show, and what it means for you. Translations are computed once per issuance and served from the CDN, so AI cost is bounded by (offices × issuances), not traffic. Falls back to regex translation if the model is unavailable - the page works, and makes sense, before and without AI.
 
-### 📖 Side-by-Side Layout
-AI summary on the left, original AFD with jargon annotations on the right. Every highlighted term in the original has a hover tooltip (or tap on mobile) explaining what it means. 230+ term glossary covering synoptic meteorology, aviation, marine, pressure levels, model names, and airport codes, plus 109 abbreviation expansion patterns.
+### 📖 Original text on demand
+Switch between the plain-English version and the original AFD with jargon annotations in any section. Every highlighted term in the original has a hover tooltip (or tap on mobile) explaining what it means. 230+ term glossary covering synoptic meteorology, aviation, marine, pressure levels, model names, and airport codes, plus 109 abbreviation expansion patterns.
 
-### ⚡ Key Takeaway
-Bold 1-2 sentence summary at the top extracting what matters most from the Synopsis. Skip the details when you just need the headline.
+### The opening brief
+One existing translation call also produces a short headline, regional outlook and, when warranted, a sentence about what remains uncertain. Plaincast checks supporting excerpts against the discussion before publishing a brief. Those checks cannot guarantee a perfect interpretation. Readers can always switch to Original. Cold and offline reads use selected NWS sentences, with abbreviations expanded.
 
 ### 📓 Forecast Changelog
-Every retained issuance as a reverse-chronological ledger (`?view=changelog`): what each revision changed, a one-line AI summary of the delta, whether the forecasters' confidence rose or fell (read from their own language), and the full paragraph diff one fold away. Weather nerds share deltas - this makes the delta the artifact.
+Every retained issuance as a reverse-chronological ledger (`?view=changelog`): what each revision changed, a one-line AI summary of the delta, a filter for updates since the edition last read on this device, and a paragraph comparison. Follow a recurring topic in chronological order to see how the wording evolved.
 
 ### 🔗 Edition Permalinks
 Every issuance has a durable URL (`/o/LOX/?edition=<id>`). The history selector, the changelog ledger, RSS items, and the Share button all mint the same canonical form. With Vercel Blob provisioned, snapshots let permalinks outlive NWS's ~7-day product retention.
@@ -36,8 +36,8 @@ Every issuance has a durable URL (`/o/LOX/?edition=<id>`). The history selector,
 ### 🚨 Alerts, Explained
 Watches and warnings render as the **Hazard Ledger** - a severity-marked reference table, no emoji. Click any row and it expands inline with a calm plain-English explanation (server-side translation of the official text - what's happening, where, until when, what to do) above the verbatim alert. During severe posture the worst Severe/Extreme Warning is promoted to a Bulletin Slab headline above the ledger, and the page checks for new editions every 2 minutes instead of 10.
 
-### 📊 Forecaster Confidence
-Visual indicator analyzing the AFD's language for certainty vs. uncertainty signals. Words like "high confidence" and "consistent" push it up; "uncertain", "tricky", and "wide range" push it down.
+### Share an edition
+Share opens a dated newspaper clipping rendered on the device, with a link to the edition the reader was viewing. Copy the link, download the PNG or share both where the device supports it. Old links depend on the NWS retention window unless durable edition storage is configured.
 
 ### ✏️ Bold Key Info
 Days of the week, hazard terms, temperatures, rainfall amounts, and wind speeds are bolded for skimmability.
@@ -107,7 +107,7 @@ Every National Weather Service office that writes an Area Forecast Discussion: t
 - **Forecast diff** - Paragraph-level comparison showing what changed between AFD versions
 - **One look sitewide** - shadcn/ui components and tokens on every page (see `DESIGN.md`)
 - **Light/dark mode** - Follows the system setting, with a toggle that persists across pages
-- **Mobile responsive** - Side-by-side stacks to vertical on screens under 768px
+- **Mobile responsive** - Single reading column with touch-friendly controls
 - **Accessible** - ARIA roles on modals and tooltips, focus trapping, keyboard navigation, severity marks
 - **DST-aware** - Zulu time conversion uses IANA timezones per office
 - **SEO** - WebApplication + FAQPage schema, OG image, llms.txt, AI crawler friendly

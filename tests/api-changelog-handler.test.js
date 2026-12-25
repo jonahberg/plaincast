@@ -186,6 +186,10 @@ describe('GET /api/changelog', () => {
         await handler(createReq({ query: { office: 'LOX' } }), res);
         expect(res.statusCode).toBe(200);
         expect(res.body.changelog).toMatch(/cold front/i);
+        const { changes } = JSON.parse(aiArgs.prompt);
+        expect(changes[0].before.join(' ')).toContain('dry and mild');
+        expect(changes[0].after.join(' ')).toContain('A cold front');
+        expect(aiArgs.system).toContain('Never extend a change in one county to the office city');
         // no advice or reassurance the forecaster did not write (Nov 18 2026)
         expect(aiArgs.system).toMatch(/Describe only what the passages say changed/);
         expect(aiArgs.system).toMatch(/never add advice, warnings, calls to action, or reassurance that the forecaster did not write/);
@@ -219,6 +223,26 @@ describe('GET /api/changelog', () => {
         await handler(createReq({ query: { office: 'MFL' } }), res);
         expect(res.statusCode).toBe(200);
         expect(res.body.changelog).toBeNull();
+    });
+
+    it('does not report or cache filtered, truncated or inconclusive answers as quiet', async () => {
+        for (const result of [
+            { text: '', finishReason: 'content-filter' },
+            { text: 'Heavy rain could', finishReason: 'length' },
+            { text: 'UNKNOWN', finishReason: 'stop' },
+            { text: 'This is a long revision. '.repeat(8), finishReason: 'stop' },
+            { text: 'The front could bring 6 inches of rain.', finishReason: 'stop' },
+        ]) {
+            const [item] = setScenario();
+            mockGenerateText = async () => result;
+            for (let i = 0; i < 2; i++) {
+                const res = createRes();
+                await handler(createReq({ query: { office: 'LOX', id: item.id }, headers: { 'x-forwarded-for': '192.0.2.131' } }), res);
+                expect(res.body.transient).toBe(true);
+                expect(res.body.cached).toBeUndefined();
+            }
+        }
+        expect(generateCalls).toBe(10);
     });
 
     it('returns null changelog when nothing changed (no AI call)', async () => {

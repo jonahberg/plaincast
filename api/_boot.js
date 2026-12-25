@@ -24,11 +24,13 @@
 //   { v: 1, office, product: { id, issuanceTime, productText },
 //     translations: { "<section key>": "<markdown>" } | null,
 //     translationsComplete: boolean,
+//     brief?: { headline: string, summary: string, watch: string },
 //     changelog?: { changelog: string|null, since, updated } }
 // `changelog` is present only when the server got a definitive answer for
 // THIS issuance; absent means "unknown, fetch it yourself".
 import { changelogKey, sharedGet, translationKey } from './_shared-cache.js';
 import { untranslatableDisplayKeys } from './_translatable.js';
+import { cleanBrief } from './_editorial.js';
 import { PROD_SCRIPT_RE } from '../scripts/app-shell.mjs';
 
 export const BOOT_ID = 'plaincast-boot';
@@ -95,7 +97,8 @@ export function pickTranslations(res, office, id, productText = null) {
         if (typeof text === 'string' && text.trim()) translations[key] = text;
     }
     if (Object.keys(translations).length === 0) return { translations: null, complete: false };
-    return { translations, complete: res.complete === true };
+    const brief = cleanBrief(res.brief);
+    return { translations, complete: res.complete === true, ...(brief ? { brief } : {}) };
 }
 
 // The stored /api/changelog verdict → the embedded value, or undefined when
@@ -130,7 +133,7 @@ export function fetchBootExtras(office, id) {
 
 export function buildBoot({ office, product, extras }) {
     if (!product || typeof product.productText !== 'string' || !product.productText || !product.id) return null;
-    const { translations, complete } = pickTranslations(extras?.translation, office, product.id, product.productText);
+    const { translations, complete, brief } = pickTranslations(extras?.translation, office, product.id, product.productText);
     const boot = {
         v: BOOT_VERSION,
         office,
@@ -141,6 +144,7 @@ export function buildBoot({ office, product, extras }) {
         },
         translations,
         translationsComplete: Boolean(translations) && complete,
+        ...(brief ? { brief } : {}),
     };
     const changelog = pickChangelog(extras?.changelog, office, product);
     if (changelog !== undefined) boot.changelog = changelog;

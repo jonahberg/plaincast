@@ -4,9 +4,12 @@ import { Loader2 } from 'lucide-react';
 import { OFFICE_NAMES, OFFICE_TIMEZONES } from '@data/offices.js';
 import { computeDiff, renderDiffHTML } from '@data/diff.js';
 import { buildTimelineEntries } from '@data/timeline.js';
-import { parseSections } from '@/lib/afd';
-import { fetchAFDList, fetchProduct, historyItems } from '@/lib/nws';
-import { editionName, formatInZone, localHour } from '@/lib/format';
+import { parseSections, translateToPlainEnglish } from '@/lib/afd';
+import { fetchAFDList, fetchChangelog, fetchProduct, historyItems } from '@/lib/nws';
+import { formatInZone } from '@/lib/format';
+import { recurringTopics, revisionSummary, storyExcerpts } from '@/lib/history';
+import { priorEditionId, readMarker } from '@/lib/visit';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { track } from '@/lib/track';
 import {
     Accordion,
@@ -15,16 +18,13 @@ import {
     AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChangelogSkeleton } from '@/components/ChangelogFrame';
 
 // ─── The edition ledger (?view=changelog) ───────────────────────────
-// Reverse-chronological record of every retained issuance: what each
-// revision changed, in the forecaster's own confidence language, with the
-// full text diff one fold away. Port of the vanilla client's
-// showChangelogView (docs/js/app.js); the data layer is shared
-// (docs/js/timeline.js + diff.js).
+// All editions are available. The reader can narrow to new editions
+// or follow one theme through excerpts from revised passages. The latter
+// uses the products already in memory, without another round of AI requests.
 //
 // Loaded on demand (App.jsx): this module is a chunk fetched only for the
 // ledger. App renders the frame around it (back link, title, standfirst —
@@ -40,34 +40,37 @@ async function fetchProducts(items) {
     return Promise.all(items.map(async (item) => {
         try {
             const prod = await fetchProduct(item.url);
-            return typeof prod.productText === 'string'
-                ? { id: item.id, time: item.time, text: prod.productText }
-                : null;
+            if (!prod?.productText || !parseSections(prod.productText).sections.length) return null;
+            return { id: item.id, time: item.time, text: prod.productText };
         } catch (e) { return null; }
     }));
 }
 
-function dateline(time, tz) {
-    return {
-        date: time.toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: tz }),
-        clock: formatInZone(time, { hour: 'numeric', minute: '2-digit', timeZone: tz, timeZoneName: 'short' }),
-        edition: editionName(localHour(time, tz)),
-    };
+function timeline(products) {
+    return buildTimelineEntries(products, { parseSections, computeDiff })
+        .map(entry => ({ ...entry, excerpts: storyExcerpts(entry.changed) }));
 }
 
-function confidenceSentence(conf) {
-    if (!conf || !conf.word) return '';
-    const w = conf.word.toLowerCase();
-    if (conf.direction === 'rising') return `Confidence rising — now ${w}.`;
-    if (conf.direction === 'falling') return `Confidence slipping — now ${w}.`;
-    if (conf.direction === 'steady') return `Confidence ${w}, holding steady.`;
-    return `Confidence ${w}.`;
+function dateline(time, tz) {
+    return formatInZone(time, {
+        weekday: 'short', month: 'short', day: 'numeric',
+        hour: 'numeric', minute: '2-digit', timeZone: tz, timeZoneName: 'short',
+    });
 }
 
 // Per-entry AI summary from /api/changelog?id=, fetched when the entry nears
-// the viewport. Soft-fails to nothing — the revised-sections line and the
-// diff still describe the entry.
-function EntrySummary({ office, id }) {
+// the viewport. When a summary is unavailable, show a labeled excerpt
+// from the published revision. The full source diff stays available.
+function Excerpt({ excerpt, tz, time }) {
+    return (
+        <div className="max-w-[65ch] font-serif text-[1.0625rem] leading-[1.6] text-pretty"
+            dangerouslySetInnerHTML={{ __html: translateToPlainEnglish(excerpt.text, tz, time) }} />
+    );
+}
+
+function EntrySummary({ office, entry, tz }) {
+    const { id } = entry;
+    const fallback = entry.excerpts.values().next().value;
     const ref = useRef(null);
     const [state, setState] = useState({ status: 'idle', text: '' });
 
@@ -78,13 +81,9 @@ function EntrySummary({ office, id }) {
         const run = async () => {
             setState({ status: 'loading', text: '' });
             try {
-                const res = await fetch(`/api/changelog?office=${encodeURIComponent(office)}&id=${encodeURIComponent(id)}`);
-                if (!res.ok) throw new Error('changelog fetch failed');
-                const data = await res.json();
+                const data = await fetchChangelog(office, id);
                 if (cancelled) return;
-                if (data && data.changelog) setState({ status: 'done', text: data.changelog });
-                else if (data && data.transient) setState({ status: 'failed', text: '' }); // not a "nothing changed" verdict
-                else setState({ status: 'quiet', text: 'Minor refinements — timing and wording, no headline change.' });
+                setState(revisionSummary(data, entry) || { status: 'failed' });
             } catch (e) {
                 if (!cancelled) setState({ status: 'failed', text: '' });
             }
@@ -97,7 +96,7 @@ function EntrySummary({ office, id }) {
         }, { rootMargin: '300px' });
         io.observe(el);
         return () => { cancelled = true; io.disconnect(); };
-    }, [office, id]);
+    }, [office, id, entry]);
 
     return (
         <div ref={ref}>
@@ -106,80 +105,88 @@ function EntrySummary({ office, id }) {
                     <Loader2 className="size-3 animate-spin" aria-hidden="true" /> Summarizing…
                 </p>
             )}
+            {state.status === 'failed' && (
+                fallback ? (
+                    <>
+                        <p className="mb-1 text-xs text-muted-foreground">NWS excerpt · {fallback.key}</p>
+                        <Excerpt excerpt={fallback} tz={tz} time={entry.time} />
+                    </>
+                ) : <p className="text-sm text-muted-foreground">Revised sections include {entry.changedKeys.join(', ')}.</p>
+            )}
             {state.status === 'done' && <p className="max-w-[65ch] font-serif text-[1.0625rem] leading-[1.6] text-pretty">{state.text}</p>}
             {state.status === 'quiet' && <p className="max-w-[65ch] font-serif text-[1.0625rem] leading-[1.6] text-muted-foreground">{state.text}</p>}
         </div>
     );
 }
 
-function Entry({ entry, office, tz, isLatest, onOpenEdition }) {
-    const dl = dateline(entry.time, tz);
+function Entry({ entry, office, tz, isLatest, onOpenEdition, excerpt }) {
     const href = isLatest ? `/o/${office}/` : `/o/${office}/?edition=${encodeURIComponent(entry.id)}`;
-    const conf = confidenceSentence(entry.confidence);
-    // One edition = one ruled block (no card): sans dateline + badges, the
-    // revised-sections line, then the summary sentence in the reading serif.
     return (
-        <article className="border-t py-7">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h2 className="contents">
-                    <span className="font-semibold">{dl.date}</span>
-                    <span className="text-muted-foreground" aria-hidden="true">·</span>
-                    <span className="text-muted-foreground">{dl.clock}</span>
-                </h2>
-                <Badge variant="secondary">{dl.edition} edition</Badge>
-                {isLatest && <Badge variant="outline">Latest</Badge>}
-            </div>
-            <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">
-                {entry.changedKeys.length
-                    ? `Revised: ${entry.changedKeys.join(', ')}.`
-                    : 'No substantive revisions.'}
-                {conf && <> {conf}</>}
-                {entry.forecaster && <> — {entry.forecaster}</>}
-            </p>
-            <div className="mt-4 space-y-3">
-                {entry.changedKeys.length
-                    ? <EntrySummary office={office} id={entry.id} />
-                    : <p className="font-serif text-[1.0625rem] leading-[1.6] text-muted-foreground">The forecast carried forward unchanged.</p>}
-                {entry.changed.length > 0 && (
-                    <Accordion type="single" collapsible>
-                        <AccordionItem value="diff" className="border-b-0">
-                            <AccordionTrigger className="py-1.5 text-[13px] text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:items-center">Compare the text</AccordionTrigger>
-                            <AccordionContent>
-                                <div className="space-y-4 pt-2">
-                                    {entry.changed.map(d => (
-                                        <div key={d.key}>
-                                            <h3 className="mb-2 text-sm font-semibold">{d.key}</h3>
-                                            <div
-                                                className="diff-prose font-mono text-xs leading-6"
-                                                dangerouslySetInnerHTML={{ __html: renderDiffHTML(d) }}
-                                            />
-                                        </div>
-                                    ))}
-                                </div>
-                            </AccordionContent>
-                        </AccordionItem>
-                    </Accordion>
-                )}
-            </div>
-            <a
-                href={href}
-                onClick={(e) => {
-                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                    e.preventDefault();
-                    onOpenEdition(isLatest ? null : entry.id);
-                }}
-                className="tap-target mt-3 inline-block text-[13px] font-medium text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-brand"
-            >
-                Read this edition
-            </a>
+        <article className="space-y-2 border-t py-5">
+            <h2 className="text-[13px] font-medium text-muted-foreground">
+                <time dateTime={entry.time.toISOString()}>{dateline(entry.time, tz)}</time>
+                {isLatest && <span className="text-foreground"> · Latest</span>}
+            </h2>
+            {excerpt ? (
+                <Excerpt excerpt={excerpt} tz={tz} time={entry.time} />
+            ) : entry.changedKeys.length ? (
+                <EntrySummary office={office} entry={entry} tz={tz} />
+            ) : (
+                <p className="font-serif text-[1.0625rem] leading-[1.6] text-muted-foreground">
+                    The discussion is unchanged.
+                </p>
+            )}
+            <Accordion type="single" collapsible>
+                <AccordionItem value="diff">
+                    <div className="flex flex-wrap items-center gap-x-6">
+                        <a
+                            href={href}
+                            onClick={(e) => {
+                                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                                e.preventDefault();
+                                onOpenEdition(isLatest ? null : entry.id);
+                                window.scrollTo({ top: 0 });
+                            }}
+                            className="inline-flex min-h-8 items-center text-[13px] font-medium text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-brand pointer-coarse:min-h-11"
+                        >
+                            Read this edition
+                        </a>
+                        {entry.changed.length > 0 && (
+                            <AccordionTrigger className="min-h-8 items-center gap-1 py-1 text-[13px] text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
+                                Compare text
+                            </AccordionTrigger>
+                        )}
+                    </div>
+                    {entry.changed.length > 0 && (
+                        <AccordionContent className="min-w-0">
+                            <p className="pt-2 text-[13px] text-muted-foreground">
+                                Compared with {dateline(entry.prevTime, tz)}.
+                                {entry.forecaster && <> Forecaster {entry.forecaster}.</>}
+                            </p>
+                            <div className="space-y-4 pt-4">
+                                {entry.changed.map(d => (
+                                    <div key={d.key}>
+                                        <h3 className="mb-2 text-sm font-semibold">{d.key}</h3>
+                                        <div
+                                            className="diff-prose font-mono text-xs leading-6"
+                                            dangerouslySetInnerHTML={{ __html: renderDiffHTML(d) }}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        </AccordionContent>
+                    )}
+                </AccordionItem>
+            </Accordion>
         </article>
     );
 }
 
-export function ChangelogView({ office, onOpenEdition, announce }) {
+export function ChangelogView({ office, onOpenEdition, announce, lastVisitId }) {
     const tz = OFFICE_TIMEZONES[office] || 'America/Los_Angeles';
     const name = OFFICE_NAMES[office] || office;
     const [state, setState] = useState({ status: 'loading' });
+    const [filter, setFilter] = useState(null);
     const [attempt, setAttempt] = useState(0);
     // Pagination bookkeeping outside render state (mutated by loadMore).
     const data = useRef({ items: [], products: [] });
@@ -191,18 +198,27 @@ export function ChangelogView({ office, onOpenEdition, announce }) {
     useEffect(() => {
         let cancelled = false;
         generation.current++;
+        setFilter(null);
         data.current = { items: [], products: [] };
         setState({ status: 'loading' });
         (async () => {
             try {
                 const graph = await fetchAFDList(office);
-                const items = historyItems(graph, LOOKBACK);
-                const products = await fetchProducts(items.slice(0, BATCH + 1));
+                const items = historyItems(graph, LOOKBACK).filter(item => item.id && Number.isFinite(item.time.getTime()));
+                if (cancelled) return;
+                // A direct history link may have no App reading state yet.
+                const prior = lastVisitId || priorEditionId(readMarker(office), items);
+                const boundary = items.findIndex(item => item.id === prior);
+                // Cover the forecast page's ten-edition picker in one trip.
+                // An older direct visit can be reached by paging back.
+                const count = Math.max(BATCH + 1, Math.min(boundary + 1, 10));
+                const products = await fetchProducts(items.slice(0, count));
                 if (cancelled) return;
                 data.current = { items, products };
-                const entries = buildTimelineEntries(products, { parseSections, computeDiff });
-                setState({ status: 'ready', entries, more: items.length > products.length, loadingMore: false });
-                announce?.(`Forecast changelog for ${name}`);
+                const entries = timeline(products);
+                if (boundary > 0 && boundary < products.length) setFilter('since');
+                setState({ status: 'ready', entries, boundary, more: items.length > products.length, loadingMore: false });
+                announce?.(`Forecast history for ${name}`);
             } catch (e) {
                 if (cancelled) return;
                 console.error('Changelog view failed:', e);
@@ -211,7 +227,7 @@ export function ChangelogView({ office, onOpenEdition, announce }) {
             }
         })();
         return () => { cancelled = true; };
-    }, [office, name, attempt, announce]);
+    }, [office, name, attempt, announce, lastVisitId]);
 
     const loadMore = useCallback(async () => {
         const gen = generation.current;
@@ -229,10 +245,12 @@ export function ChangelogView({ office, onOpenEdition, announce }) {
         // Office changed (or the view reloaded) mid-fetch: drop the results.
         if (gen !== generation.current || data.current.items !== items) return;
         // The last already-fetched product heads the new pairs.
-        const overlapFrom = products.length - 1;
+        // A failed product at the batch boundary may leave an unpaired
+        // predecessor. Resume at the last usable product so it stays in view.
+        const overlapFrom = Math.max(0, products.findLastIndex(Boolean));
         const all = products.concat(fetched);
         data.current = { items, products: all };
-        const added = buildTimelineEntries(all.slice(overlapFrom), { parseSections, computeDiff });
+        const added = timeline(all.slice(overlapFrom));
         setState(s => {
             if (s.status !== 'ready') return s;
             return {
@@ -244,7 +262,19 @@ export function ChangelogView({ office, onOpenEdition, announce }) {
         });
     }, []);
 
-    const latestId = data.current.items[0]?.id;
+    const { items, products } = data.current;
+    const latestId = items[0]?.id;
+    const entries = state.entries || [];
+    const topics = recurringTopics(entries);
+    const since = state.boundary > 0 && state.boundary < products.length ? items[state.boundary] : null;
+    const choice = filter || 'all';
+    const following = topics.includes(choice);
+    const visible = following
+        ? entries.filter(entry => entry.excerpts.has(choice)).reverse()
+        : choice === 'since' && since
+            ? entries.filter(entry => items.findIndex(item => item.id === entry.id) < state.boundary)
+            : entries;
+    const missing = products.some(p => !p);
 
     return (
         <>
@@ -264,22 +294,47 @@ export function ChangelogView({ office, onOpenEdition, announce }) {
 
             {state.status === 'ready' && (
                 <div className="border-b">
-                    {state.entries.length === 0 && (
-                        <p className="border-t py-6 text-sm text-muted-foreground">
-                            The archive is thin right now — check back after the next update.
+                    {(since || topics.length > 0) && (
+                        <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                            <Select value={choice} onValueChange={setFilter}>
+                                <SelectTrigger aria-label="Filter forecast history" size="sm" className="tap-target">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {since && <SelectItem value="since">Since your last visit</SelectItem>}
+                                    <SelectItem value="all">All updates</SelectItem>
+                                    {topics.map(topic => <SelectItem key={topic} value={topic}>{topic}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                            <span className="text-[13px] text-muted-foreground" role="status">
+                                {following ? 'Revised NWS excerpts, oldest first'
+                                    : choice === 'since' && since ? `After the ${dateline(since.time, tz)} edition`
+                                        : 'Newest first'}
+                            </span>
+                        </div>
+                    )}
+                    {missing && (
+                        <p className="py-3 text-sm text-muted-foreground">
+                            Some editions could not be loaded. Comparisons use the nearest available text.
                         </p>
                     )}
-                    {state.entries.map(entry => (
+                    {visible.length === 0 && (
+                        <p className="border-t py-6 text-sm text-muted-foreground">
+                            No editions are available to compare yet.
+                        </p>
+                    )}
+                    {visible.map(entry => (
                         <Entry
                             key={entry.id}
                             entry={entry}
+                            excerpt={entry.excerpts.get(choice)}
                             office={office}
                             tz={tz}
                             isLatest={entry.id === latestId}
                             onOpenEdition={onOpenEdition}
                         />
                     ))}
-                    {state.more && (
+                    {state.more && choice !== 'since' && (
                         <div className="flex justify-center border-t py-6">
                             <Button variant="outline" onClick={loadMore} disabled={state.loadingMore} className="tap-target">
                                 {state.loadingMore && <Loader2 className="animate-spin" aria-hidden="true" />}

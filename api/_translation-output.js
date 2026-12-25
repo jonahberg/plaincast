@@ -286,6 +286,9 @@ function stripAsides(text) {
 // bump the version in api/_shared-cache.js when this output's rules change.
 export function sanitizeTranslation(text, { office, issuanceTime, timeZone } = {}) {
     if (typeof text !== 'string' || !text) return text;
+    // A pressure gradient may drive wind, but is never a speed. Reject
+    // the mistranslation so the reader gets the original expanded text.
+    if (/\b(?:wind(?:s| speed)?|gusts?)\s+(?:(?:of|near|around|about|to|up to|at|between|roughly)\s+)*\d+(?:\.\d+)?(?:\s*(?:-|–|to|and)\s*\d+(?:\.\d+)?)?\s*(?:mb|millibars?|hpa)\b/i.test(text.replace(/\*\*/g, ''))) return '';
     const out = fixWeekdayDates(stripAsides(text), office, issuanceTime, timeZone);
     return out.trim() ? out : text; // never blank a translation
 }

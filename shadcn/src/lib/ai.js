@@ -4,6 +4,7 @@
 // the /api functions aren't reachable (standalone dev), callers keep the
 // regex translation.
 
+import { readBrief } from './brief.js';
 import { stripAIArtifacts } from './afd';
 
 const aiCache = new Map();
@@ -26,6 +27,10 @@ export function formatTranslationHTML(raw) {
 // One CDN-cached GET covers every section of an issuance; memoized per
 // office+product so all section cards share a single request.
 let issuanceMapKey = null;
+let issuanceBrief = null;
+export function peekBrief(office, productId) {
+    return issuanceMapKey === `${office}|${productId}` ? issuanceBrief : null;
+}
 let issuanceMapPromise = null;
 let issuanceMapValue = null;   // the resolved map for issuanceMapKey, once known
 
@@ -62,11 +67,16 @@ export function getIssuanceTranslations(office, productId) {
     if (primed.key === key && primed.complete) return Promise.resolve(primed.sections);
     if (issuanceMapKey !== key) {
         issuanceMapKey = key;
+        issuanceBrief = null;
         issuanceMapValue = null;
         const base = primed.key === key ? primed.sections : null;
         issuanceMapPromise = fetch(`/api/translate-issuance?office=${encodeURIComponent(office)}&id=${encodeURIComponent(productId)}`)
             .then(r => (r.ok ? r.json() : null))
-            .then(d => (d && d.sections && typeof d.sections === 'object' ? d.sections : null))
+            .then(d => {
+                if (!d || (d.office && d.office !== office) || (d.id && d.id !== productId)) return null;
+                if (issuanceMapKey === key) issuanceBrief = readBrief(d.brief);
+                return d.sections && typeof d.sections === 'object' ? d.sections : null;
+            })
             .catch(() => null)
             .then(map => {
                 const merged = base || map ? { ...(base || {}), ...(map || {}) } : null;
@@ -80,6 +90,7 @@ export function getIssuanceTranslations(office, productId) {
 // Test hook: drop the memo, the primed set and the formatted-HTML cache.
 export function resetTranslationMemoForTests() {
     issuanceMapKey = null;
+    issuanceBrief = null;
     issuanceMapPromise = null;
     issuanceMapValue = null;
     primed = { key: null, sections: null, complete: false };

@@ -359,9 +359,12 @@ describe('footer office index on phones', () => {
 });
 
 describe('phone intro', () => {
-    it('the eyebrow names the office only from sm up (the h1 says it on phones)', () => {
+    it('the NWS office remains visible with or without an editorial headline', () => {
         const intro = read('shadcn/src/components/PageIntro.jsx');
-        expect(intro).toContain('<span className="hidden whitespace-nowrap sm:inline">NWS {OFFICE_NAMES[office]} ({office})</span>');
+        expect(intro).toContain('National Weather Service');
+        expect(intro).toContain('brief?.headline || OFFICE_NAMES[office]');
+        expect(intro).toContain('What forecasters are watching');
+        expect(intro).not.toContain('confidenceScore');
     });
 });
 
