@@ -99,8 +99,9 @@ export const ForecastSection = memo(function ForecastSection({
     return (
         <section
             ref={(el) => { cardRef.current = el; sectionRef(el); }}
+            tabIndex={-1}
             id={sectionDomId(section.key)}
-            className="scroll-mt-20 border-t py-8 sm:py-10"
+            className="discussion-section border-t py-8 sm:py-10"
         >
             <Tabs defaultValue="plain" className="gap-0">
                 <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
@@ -115,7 +116,7 @@ export const ForecastSection = memo(function ForecastSection({
                         )}
                     </h2>
                     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:gap-y-5 sm:shrink-0 sm:flex-nowrap">
-                        <TabsList className="h-auto min-h-8 max-w-full flex-wrap p-[2px]">
+                        <TabsList aria-label={section.key + ' view'} className="h-auto min-h-8 max-w-full flex-wrap p-[2px]">
                             <TabsTrigger value="plain" className="tap-target px-2.5 py-1 text-[13px]">Plain English</TabsTrigger>
                             <TabsTrigger value="original" className="tap-target px-2.5 py-1 text-[13px]">Original</TabsTrigger>
                             {changed && <TabsTrigger value="diff" className="tap-target px-2.5 py-1 text-[13px]">What changed</TabsTrigger>}

@@ -11,7 +11,7 @@ import { bootFor, readBoot } from '@/lib/boot';
 import { ALERTS_KEY, alertStatusSummary, alertStatusVariants, withAlertsSection } from '@/lib/alert-status';
 import { currentRoute, officeUrl } from '@/lib/route';
 import { headFor, officeFeedHref } from '@/lib/seo';
-import { formatIssueTime, timeAgo } from '@/lib/format';
+import { formatInZone, formatIssueTime, timeAgo } from '@/lib/format';
 import { onDemand, useOnDemand } from '@/lib/on-demand';
 import { productToState, productUrl, useForecast } from '@/hooks/useForecast';
 import { useTheme } from '@/hooks/useTheme';
@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { Header } from '@/components/Header';
-import { Almanac, PageIntro } from '@/components/PageIntro';
+import { PageIntro } from '@/components/PageIntro';
 import { Explainer } from '@/components/Explainer';
 import { SectionNav } from '@/components/SectionNav';
 import { ForecastSection } from '@/components/ForecastSection';
@@ -267,29 +267,40 @@ export default function App() {
     const takeawayFromMessages = ready && state.sections.some(s => s.key === 'Messages');
 
     const issued = ready && state.issuedAt
-        ? { at: formatIssueTime(state.issuedAt, tz), ago: timeAgo(state.issuedAt) }
+        ? { at: formatIssueTime(state.issuedAt, tz), ago: timeAgo(state.issuedAt),
+            short: formatInZone(state.issuedAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: tz, timeZoneName: 'short' }) }
         : null;
 
     const jumpTo = useCallback((key) => {
         setActiveKey(key);
         const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        sectionEls.current.get(key)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        const target = sectionEls.current.get(key);
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     }, []);
 
-    // Scrollspy: the topmost intersecting section wins.
+    // One reading line below the sticky controls. Observer percentage
+    // margins resolve against width and can invert on landscape screens.
     useEffect(() => {
-        if (!ready || !('IntersectionObserver' in window)) return;
-        const observer = new IntersectionObserver((entries) => {
-            const visible = entries
-                .filter(e => e.isIntersecting)
-                .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-            if (visible.length) setActiveKey(visible[0].target.dataset.sectionKey);
-        }, { rootMargin: '-10% 0px -70% 0px' });
-        for (const el of sectionEls.current.values()) {
-            if (el) observer.observe(el);
-        }
-        return () => observer.disconnect();
-    }, [ready, navSections]);
+        if (!ready || inChangelog || !('IntersectionObserver' in window)) return;
+        let observer;
+        const observe = () => {
+            observer?.disconnect();
+            const line = Math.min(136, Math.floor(innerHeight / 2));
+            const below = Math.max(0, innerHeight - line - 2);
+            observer = new IntersectionObserver(entries => {
+                const hit = entries.find(e => e.isIntersecting);
+                if (hit) setActiveKey(hit.target.dataset.sectionKey);
+            }, { rootMargin: `-${line}px 0px -${below}px 0px` });
+            for (const el of sectionEls.current.values()) observer.observe(el);
+        };
+        observe();
+        window.addEventListener('resize', observe);
+        return () => {
+            window.removeEventListener('resize', observe);
+            observer.disconnect();
+        };
+    }, [ready, navSections, inChangelog]);
 
     // Keyboard shortcuts: j/k section hop, / office search, ? help. Skipped
     // while focus is in a form control, including a Radix Select trigger
@@ -358,6 +369,9 @@ export default function App() {
                     shareUrl={shareUrl}
                     brief={brief}
                     issuedAt={ready && Number.isFinite(state.issuedAt?.getTime()) ? state.issuedAt.toISOString() : null}
+                    historyView={inChangelog}
+                    changelogHref={changelogHref}
+                    onOpenChangelog={openChangelog}
                     onOfficeChange={changeOffice}
                     onShowKbd={() => setKbdOpen(true)}
                     onKbdIntent={prefetchKbdDialog}
@@ -368,7 +382,7 @@ export default function App() {
                     onPickerOpenChange={setPickerOpen}
                 />
 
-                <main id="sections" className="mx-auto w-full max-w-reading flex-1 px-4 pt-8 pb-4 sm:px-6 sm:pt-10">
+                <main id="sections" className="mx-auto w-full max-w-reading flex-1 px-5 pt-6 pb-8 sm:px-8 sm:pt-10 lg:pt-12">
                     {(offlineNow || (ready && state.offline)) && (
                         <Alert className="mb-6">
                             <WifiOff />
@@ -381,7 +395,7 @@ export default function App() {
                         </Alert>
                     )}
 
-                    {newerEdition && (
+                    {newerEdition && ready && !inChangelog && (
                         // Floats over the bottom of the viewport instead of
                         // entering the page flow above the forecast: it can
                         // arrive at any moment (the poll, or the boot path's
@@ -389,25 +403,18 @@ export default function App() {
                         // served page), and must not push the text the
                         // reader is on.
                         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40">
-                            <div className="mx-auto max-w-reading px-4 pb-4 sm:px-6">
-                                <Alert className="pointer-events-auto bg-background shadow-lg">
-                                    <RefreshCw />
-                                    <AlertTitle>A newer edition has been issued</AlertTitle>
-                                    <AlertDescription className="w-full">
-                                        <div className="flex w-full items-center justify-between gap-2">
-                                            <Button size="sm" className="tap-target" onClick={() => { setNewerEdition(null); load(office, null); }}>
-                                                Read it
-                                            </Button>
-                                            <Button
-                                                variant="ghost" size="icon" className="tap-target size-7"
-                                                aria-label="Dismiss"
-                                                onClick={() => setNewerEdition(null)}
-                                            >
-                                                <X />
-                                            </Button>
-                                        </div>
-                                    </AlertDescription>
-                                </Alert>
+                            <div role="status" className="edition-notice pointer-events-auto">
+                                <Button variant="ghost" onClick={() => {
+                                    window.scrollTo({ top: 0 });
+                                    setNewerEdition(null);
+                                    if (editionId) navigate(office);
+                                    else load(office, null);
+                                }}>
+                                    <RefreshCw /> Read the new forecast
+                                </Button>
+                                <Button variant="ghost" size="icon" aria-label="Dismiss" onClick={() => setNewerEdition(null)}>
+                                    <X />
+                                </Button>
                             </div>
                         </div>
                     )}
@@ -499,6 +506,8 @@ export default function App() {
                                 takeawayFromMessages={takeawayFromMessages}
                                 forecaster={state.forecaster}
                                 issued={issued}
+                                conditions={conditions}
+                                conditionsExpected={!state.offline && !offlineNow}
                                 brief={brief}
                                 lastVisitId={lastVisitId}
                                 changelog={changelog}
@@ -514,36 +523,37 @@ export default function App() {
                                 onJumpToAlerts={() => jumpTo(ALERTS_KEY)}
                             />
 
-                            <SectionNav sections={navSections} activeKey={activeKey} onJump={jumpTo} />
-                            <div className="mt-2">
-                                {alertsFirst && (
-                                    <AlertsSection
-                                        alerts={alerts}
-                                        office={office}
-                                        sectionRef={setSectionRef(ALERTS_KEY)}
-                                    />
-                                )}
-                                {displaySections.map(section => (
-                                    <ForecastSection
-                                        key={`${office}-${state.productId}-${section.key}`}
-                                        section={section}
-                                        office={office}
-                                        productId={state.productId}
-                                        issuanceTime={state.issuedAt?.toISOString()}
-                                        aiEligible={section.key !== 'Active Alerts' && !state.offline && !untranslatable.has(section.key)}
-                                        diff={diffs?.get(section.key) || null}
-                                        sectionRef={setSectionRef(section.key)}
-                                    />
-                                ))}
-                                {!alertsFirst && (
-                                    <AlertsSection
-                                        alerts={alerts}
-                                        office={office}
-                                        sectionRef={setSectionRef(ALERTS_KEY)}
-                                    />
-                                )}
+                            <div className="discussion-layout">
+                                <SectionNav sections={navSections} activeKey={activeKey || navSections[0]?.key} onJump={jumpTo} />
+                                <div className="mt-2">
+                                    {alertsFirst && (
+                                        <AlertsSection
+                                            alerts={alerts}
+                                            office={office}
+                                            sectionRef={setSectionRef(ALERTS_KEY)}
+                                        />
+                                    )}
+                                    {displaySections.map(section => (
+                                        <ForecastSection
+                                            key={`${office}-${state.productId}-${section.key}`}
+                                            section={section}
+                                            office={office}
+                                            productId={state.productId}
+                                            issuanceTime={state.issuedAt?.toISOString()}
+                                            aiEligible={section.key !== 'Active Alerts' && !state.offline && !untranslatable.has(section.key)}
+                                            diff={diffs?.get(section.key) || null}
+                                            sectionRef={setSectionRef(section.key)}
+                                        />
+                                    ))}
+                                    {!alertsFirst && (
+                                        <AlertsSection
+                                            alerts={alerts}
+                                            office={office}
+                                            sectionRef={setSectionRef(ALERTS_KEY)}
+                                        />
+                                    )}
+                                </div>
                             </div>
-                            {!viewingHistorical && <Almanac office={office} conditions={conditions} conditionsExpected={!state.offline} />}
                             <Explainer />
                         </ErrorBoundary>
                     )}

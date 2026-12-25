@@ -90,14 +90,13 @@ export default defineConfig({
                 // Vendor split: the framework and the component primitives
                 // change far less often than the app code, so returning
                 // visitors keep them cached across deploys.
-                // @radix-ui/react-dialog is deliberately absent: only the
-                // on-demand shortcuts dialog uses it, so it ships in that
-                // chunk (assets/KbdDialog.js), not on first load.
+                // Dialog also powers the office picker in the masthead.
                 manualChunks: {
                     vendor: [
                         'react',
                         'react-dom',
                         '@radix-ui/react-accordion',
+                        '@radix-ui/react-dialog',
                         '@radix-ui/react-progress',
                         '@radix-ui/react-select',
                         '@radix-ui/react-separator',

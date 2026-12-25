@@ -127,13 +127,13 @@ describe('shadcn service worker', () => {
         expect((await dispatch(listeners, nav('/about'))).body).toBe('page /');
     });
 
-    it('source worker (vite preview, un-rewritten): precaches only / and /theme-init.js', async () => {
+    it('source worker (vite preview, un-rewritten): precaches shell, wordmark and theme script', async () => {
         const fetched = [];
         const { listeners, caches } = load(async (path) => { fetched.push(path); return res(200, path); });
         const waits = [];
         listeners.install({ waitUntil: (p) => waits.push(p) });
         await Promise.all(waits);
-        expect(fetched.sort()).toEqual(['/', '/theme-init.js']);
+        expect(fetched.sort()).toEqual(['/', '/icon.svg', '/theme-init.js']);
         const shell = [...caches.stores.values()][0];
         expect(shell.has(`${ORIGIN}/`)).toBe(true);
     });
@@ -144,7 +144,7 @@ describe('shadcn service worker', () => {
         const waits = [];
         listeners.install({ waitUntil: (p) => waits.push(p) });
         await Promise.all(waits);
-        expect(fetched.sort()).toEqual(['/', '/theme-init.js', ...BUILT_ASSETS].sort());
+        expect(fetched.sort()).toEqual(['/', '/icon.svg', '/theme-init.js', ...BUILT_ASSETS].sort());
         const shell = [...caches.stores.values()][0];
         for (const a of BUILT_ASSETS) expect(shell.has(`${ORIGIN}${a}`)).toBe(true);
         for (const lazy of ['ChangelogView', 'KbdDialog', 'sonner', 'diff']) {

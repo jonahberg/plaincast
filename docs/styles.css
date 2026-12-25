@@ -2,26 +2,10 @@
    the React app: /national/ (api/_national-shell.html), /about, /contact,
    /privacy, /developers (api/_page-shell.html) and the 404 (api/not-found.js).
 
-   These pages must look like the shadcn/ui SPA at / and /o/<CODE>/, so the
-   tokens below are copied VERBATIM from shadcn/src/index.css (stock shadcn
-   "neutral" theme), and the component rules are hand-translations of the
-   Tailwind classes in shadcn/src/components/{Header,Footer}.jsx and
-   components/ui/{card,badge,button}.jsx. Plain CSS because Tailwind cannot
-   scan the api/ template strings. If the SPA's theme changes, change it here
-   too.
-
-   Dark mode is the `.dark` class on <html>, set pre-paint by
-   /js/theme-init.js and toggled by /js/site-chrome.js, both keyed on
-   localStorage['plaincast-theme'] like the SPA.
-
-   Reading text (page titles, the National Desk headline, deck and running
-   copy, .page-prose) is set in Source Serif 4, self-hosted at /fonts/ and
-   preloaded by each shell, exactly as in the SPA; all chrome stays on the
-   system sans stack. One accent, --brand (teal), for links in prose and
-   focus rings. See DESIGN.md.
-
-   (Until Sep 2026 this file held "The Dispatch" broadsheet design for the
-   legacy vanilla client; that design lives in git history.) */
+   The named theme colours match shadcn/src/index.css. Plain CSS keeps the
+   server pages usable without JavaScript or the app's Tailwind build. The
+   theme scripts apply the same .dark class and stored preference as the app.
+   Keep the three mastheads identical for tests/site-chrome.test.js. */
 
 /* Source Serif 4 + its metric-matched Georgia fallback: verbatim copies of
    the @font-face rules in shadcn/src/index.css. */
@@ -63,24 +47,24 @@
 }
 
 :root {
-    --brand: #0f766e;
-    --radius: 0.625rem;
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: #0f766e;
+    --brand: #096d68;
+    --radius: 0.55rem;
+    --background: #fbfcfa;
+    --foreground: #142f40;
+    --card: #ffffff;
+    --card-foreground: #142f40;
+    --primary: #142f40;
+    --primary-foreground: #ffffff;
+    --secondary: #e9f1f0;
+    --secondary-foreground: #203f50;
+    --muted: #eef3f2;
+    --muted-foreground: #506675;
+    --accent: #e3efed;
+    --accent-foreground: #103c42;
+    --destructive: #b13226;
+    --border: #d2dedd;
+    --input: #c1d1d0;
+    --ring: #096d68;
     --chart-2: oklch(0.6 0.118 184.704);
 
     /* SPC categorical risk colours (the outlook's own convention: green,
@@ -98,30 +82,30 @@
 }
 
 .dark {
-    --brand: #2dd4bf;
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: #2dd4bf;
+    --brand: #72dcca;
+    --background: #101e28;
+    --foreground: #edf5f6;
+    --card: #172934;
+    --card-foreground: #edf5f6;
+    --primary: #def1f4;
+    --primary-foreground: #10212b;
+    --secondary: #213846;
+    --secondary-foreground: #def1f4;
+    --muted: #1b303c;
+    --muted-foreground: #afc5ce;
+    --accent: #24424b;
+    --accent-foreground: #edf5f6;
+    --destructive: #ff988c;
+    --border: #324953;
+    --input: #48616a;
+    --ring: #72dcca;
     --chart-2: oklch(0.696 0.17 162.48);
     color-scheme: dark;
 }
 
 /* ── Base (Tailwind preflight, the parts these pages use) ─────────────── */
 *, *::before, *::after { box-sizing: border-box; border: 0 solid var(--border); }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { scroll-padding-top: 5.5rem; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
     margin: 0;
     min-height: 100svh;
@@ -141,7 +125,7 @@ a { color: inherit; text-decoration: inherit; }
 img, svg { display: block; }
 button { font: inherit; color: inherit; background: none; cursor: pointer; }
 code, pre { font-family: var(--font-mono); }
-:focus-visible { outline: 3px solid color-mix(in oklch, var(--ring) 50%, transparent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
 .sr-only {
@@ -154,104 +138,95 @@ code, pre { font-family: var(--font-mono); }
 }
 .skip-link:focus { left: 0; }
 
-/* max-w-reading px-4 sm:px-6 — the SPA's 46rem reading column, shared by
-   the header, the page and the footer */
-.container { width: 100%; max-width: 46rem; margin-inline: auto; padding-inline: 1rem; }
-@media (min-width: 640px) { .container { padding-inline: 1.5rem; } }
-
-/* ── Header (Header.jsx) ─────────────────────────────────────────────── */
+/* Masthead and page frame. The article measure is independent of the
+   frame, so the forecast index and National Desk can use the full width. */
+.container {
+    width: 100%; max-width: 71rem; margin-inline: auto;
+    padding-inline: 1.25rem;
+}
 .site-header {
-    position: sticky; top: 0; z-index: 50; width: 100%;
-    border-bottom-width: 1px;
-    background: color-mix(in oklch, var(--background) 95%, transparent);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 50;
+    background: var(--background); border-bottom-width: 1px;
 }
-@supports (backdrop-filter: blur(1px)) {
-    .site-header { background: color-mix(in oklch, var(--background) 60%, transparent); }
+.site-header-inner {
+    display: flex; align-items: center; gap: 1rem;
+    min-height: calc(3.75rem - 1px);
 }
-.site-header-inner { display: flex; align-items: center; gap: 0.5rem; height: 3.5rem; }
-.brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; flex-shrink: 0; }
-.brand svg { width: 1.25rem; height: 1.25rem; }
-.header-sep { display: none; width: 1px; height: 1.25rem; background: var(--border); flex-shrink: 0; }
-.site-nav { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
+.brand {
+    display: inline-flex; align-items: center; gap: 0.375rem;
+    min-height: 2.75rem; flex: none;
+    font: 700 1.5rem/1 var(--font-reading);
+    letter-spacing: -0.055em;
+}
+.brand img { width: 1.875rem; height: 1.875rem; }
+.site-nav {
+    display: flex; align-self: stretch; align-items: stretch;
+    gap: 1.25rem; margin-left: auto;
+}
 .site-nav a {
-    display: inline-flex; align-items: center; height: 2rem; padding-inline: 0.625rem;
-    border-radius: calc(var(--radius) - 2px);
+    display: inline-flex; align-items: center; position: relative;
     font-size: 0.875rem; font-weight: 500; color: var(--muted-foreground);
-    white-space: nowrap; transition: color .15s, background-color .15s;
+    transition: color .15s;
 }
-.site-nav a:hover { background: var(--accent); color: var(--accent-foreground); }
-.site-nav a[aria-current="page"] { color: var(--foreground); background: var(--accent); }
-.header-actions { margin-left: auto; display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
+.site-nav a:hover, .site-nav a[aria-current="page"] { color: var(--foreground); }
+.site-nav a[aria-current="page"]::after {
+    content: ""; position: absolute; inset: auto 0 -1px;
+    border-bottom: 2px solid var(--brand);
+}
+.site-nav a:focus-visible { outline-offset: -2px; }
+.header-actions { flex: none; margin-right: -0.625rem; }
 .icon-btn {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 2.25rem; height: 2.25rem; border-radius: calc(var(--radius) - 2px);
-    transition: background-color .15s, color .15s;
+    width: 2.75rem; height: 2.75rem; padding: 0;
+    vertical-align: middle; border-radius: var(--radius);
 }
 .icon-btn:hover { background: var(--accent); color: var(--accent-foreground); }
-.icon-btn svg { width: 1rem; height: 1rem; }
-.icon-sun { display: none !important; }
-.dark .icon-sun { display: block !important; }
-.dark .icon-moon { display: none !important; }
-.hide-mobile { display: none; }
-@media (min-width: 640px) {
-    .header-sep { display: block; }
-    .hide-mobile { display: inline-flex; }
+.icon-btn svg { width: 1.125rem; height: 1.125rem; }
+.icon-sun { display: none; }
+.dark .icon-sun { display: block; }
+.dark .icon-moon { display: none; }
+@media (min-width: 40rem) {
+    .container { padding-inline: 2rem; }
+    .site-header-inner { gap: 2rem; min-height: calc(4.5rem - 1px); }
+    .brand { font-size: 1.875rem; }
+    .brand img { width: 2.375rem; height: 2.375rem; }
+    .site-nav { margin-left: 0; gap: 1.5rem; }
+    .header-actions { margin-left: auto; }
 }
 @media (max-width: 380px) {
-    .site-header-inner { gap: 0.375rem; }
-    .site-nav a { padding-inline: 0.5rem; }
-    /* At 320px brand + "Forecast" + "National Desk" + the theme toggle are
-       ~340px in a 288px row: the nav ran under the toggle. The brand already
-       links to the forecast (/), so its duplicate nav link goes first. */
+    .site-header-inner { gap: 0.5rem; }
+    .site-nav a { font-size: 0.8125rem; }
+}
+/* On narrow screens the nameplate links home, so omit the duplicate link. */
+@media (max-width: 28rem) {
     .site-nav a[href="/"]:not([aria-current="page"]) { display: none; }
 }
 
-/* ── Main + page intro (PageIntro.jsx scale) ─────────────────────────── */
-.main { flex: 1; padding-block: 2rem 2.5rem; }
-@media (min-width: 640px) { .main { padding-top: 2.5rem; } }
+/* Page titles. Long-form articles keep the same left edge, from the
+   heading through to the last line of the document. */
+.main { flex: 1; min-width: 0; padding-block: clamp(2rem, 4vw, 3.5rem) 3rem; }
+#page { max-width: 48rem; }
 .page-intro { margin-bottom: 2rem; }
-/* Eyebrow: sans 12px uppercase, tracked (PageIntro.jsx) */
 .page-kicker {
-    margin-bottom: 0.75rem; font-size: 0.75rem; line-height: 1rem; font-weight: 500;
-    text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground);
+    margin-bottom: 0.625rem; font-size: 0.875rem; line-height: 1.375rem;
+    font-weight: 500; color: var(--brand);
 }
 .page-kicker:empty { display: none; }
 .page-title {
-    font-family: var(--font-reading);
-    font-size: 2rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em;
-    text-wrap: balance;
+    font: 600 clamp(2.25rem, 4.7vw, 3.5rem)/1.08 var(--font-reading);
+    letter-spacing: -0.04em; text-wrap: balance;
 }
-@media (min-width: 640px) { .page-title { font-size: 2.5rem; } }
-.page-description { margin-top: 0.75rem; max-width: 60ch; font-size: 0.9375rem; line-height: 1.5rem; color: var(--muted-foreground); }
-
-/* ── Card (ui/card.jsx) ─────────────────────────────────────────────── */
-.card {
-    background: var(--card); color: var(--card-foreground);
-    border-width: 1px; border-radius: var(--radius);
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-    padding: 1.5rem;
-    min-width: 0;
-}
-.card-title { font-weight: 600; line-height: 1.25; }
-.card-description { margin-top: 0.375rem; font-size: 0.875rem; color: var(--muted-foreground); }
-
-/* ── Badge (ui/badge.jsx) ───────────────────────────────────────────── */
-.badge {
-    display: inline-flex; align-items: center; gap: 0.25rem;
-    border-width: 1px; border-radius: calc(var(--radius) - 2px);
-    padding: 0.125rem 0.5rem; font-size: 0.75rem; line-height: 1rem; font-weight: 500;
-    white-space: nowrap;
+.page-description {
+    margin-top: 0.875rem; max-width: 64ch;
+    font-size: 1rem; line-height: 1.55; text-wrap: pretty;
+    color: var(--muted-foreground);
 }
 
 /* ── Prose pages (/about, /contact, /privacy, /developers, 404) ──────── */
-/* Reading text, not a card: Source Serif 4 at 17px / 1.7 on a ~65ch
-   measure, headings as hairline-ruled editorial breaks (like the SPA's
-   forecast sections). Lists of definitions and code stay sans/mono. */
 .page-prose {
+    overflow-wrap: anywhere;
     font-family: var(--font-reading);
-    font-size: 1.0625rem; line-height: 1.7;
+    font-size: clamp(1.0625rem, 1.75vw, 1.125rem); line-height: 1.65;
     font-variant-numeric: lining-nums proportional-nums;
     text-wrap: pretty;
 }
@@ -266,8 +241,8 @@ code, pre { font-family: var(--font-mono); }
 .page-prose a:hover { text-decoration-color: var(--brand); }
 .page-prose .page-heading,
 .page-prose .section-title {
-    margin-top: 2.5rem; padding-top: 2.5rem; border-top-width: 1px;
-    font-size: 1.5rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.015em;
+    margin-top: 2.25rem; padding-top: 1.75rem; border-top-width: 1px;
+    font-size: clamp(1.5rem, 2.6vw, 1.875rem); line-height: 1.2; font-weight: 600; letter-spacing: -0.025em;
     text-wrap: balance;
 }
 .page-prose > .page-heading:first-child,
@@ -293,7 +268,7 @@ code, pre { font-family: var(--font-mono); }
 .page-prose .page-defs dt code { background: none; padding: 0; }
 .page-prose .page-defs dd { color: var(--muted-foreground); margin-bottom: 0.75rem; }
 @media (min-width: 768px) {
-    .page-prose .page-defs { grid-template-columns: minmax(14rem, max-content) 1fr; }
+    .page-prose .page-defs { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
     .page-prose .page-defs dd { margin-bottom: 0.5rem; }
 }
 .page-prose .ssr-note { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.25rem; color: var(--muted-foreground); }
@@ -301,8 +276,10 @@ code, pre { font-family: var(--font-mono); }
 /* ── National Desk ──────────────────────────────────────────────────── */
 .loading { font-size: 0.875rem; color: var(--muted-foreground); }
 
+#desk { overflow-wrap: anywhere; }
+#desk .page-intro { margin-bottom: 0.625rem; }
 .local-desk {
-    margin-bottom: 1rem; font-size: 0.875rem; color: var(--muted-foreground);
+    min-height: 2.75rem; line-height: 2.75rem; margin-bottom: 0.75rem; font-size: 0.875rem; color: var(--muted-foreground);
 }
 /* Both of these are filled by /js/national.js after first paint (the shell is
    CDN-cached, so it cannot bake today's date or the reader's office). Their
@@ -311,28 +288,31 @@ code, pre { font-family: var(--font-mono); }
 #folio-date:empty { display: block; } /* .page-kicker:empty hides other pages' unused kickers */
 .local-desk:empty::before,
 #folio-date:empty::before { content: "\00a0"; }
-.local-desk a { color: var(--foreground); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
-
-/* Census strip: a row of outline badges. */
-.desk-strip { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem; }
-.desk-strip > span {
-    display: inline-block; /* no flex gap: cells carry their own &nbsp; */
-    border-width: 1px; border-radius: calc(var(--radius) - 2px);
-    padding: 0.25rem 0.625rem; font-size: 0.75rem; line-height: 1rem; font-weight: 500;
-    color: var(--muted-foreground); background: var(--card);
+.local-desk a {
+    display: inline-flex; align-items: center; min-height: 2.75rem; line-height: 1.5;
+    color: var(--brand); font-weight: 500;
+    text-decoration: underline; text-underline-offset: 4px;
 }
-.desk-strip > span b { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* The story: risk moment + standfirst + running copy, set as reading text
-   between hairline rules (an editorial block, not a card). */
+/* The alert census can have two to six entries. Let phrases wrap as
+   units on narrow screens, without hiding any counts behind a scroller. */
+.desk-strip {
+    display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem;
+    border-block-width: 1px; margin-bottom: 2rem; padding-block: 0.875rem;
+    font-size: 0.8125rem; line-height: 1.375rem; color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+}
+.desk-strip b { color: var(--foreground); font-size: 1rem; font-weight: 600; }
+.desk-strip > span:last-child b { color: var(--brand); }
+
 .desk-story {
-    display: flex; flex-direction: column; gap: 1.25rem; margin-bottom: 2rem;
-    padding-block: 2rem; border-block-width: 1px;
+    display: flex; flex-direction: column; gap: 1.375rem;
+    min-width: 0; margin-bottom: 2rem;
 }
 .desk-risk-word {
     display: flex; align-items: center; gap: 0.75rem;
-    font-family: var(--font-reading);
-    font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em;
+    font: 600 clamp(2.25rem, 4vw, 3rem)/1.1 var(--font-reading);
+    letter-spacing: -0.035em;
 }
 .desk-risk-word::before,
 .desk-rail-level[data-level]::before {
@@ -347,11 +327,11 @@ code, pre { font-family: var(--font-mono); }
 [data-level="high"]::before { background: var(--risk-high) !important; }
 .desk-risk-quiet {
     font-family: var(--font-reading);
-    font-size: 1.75rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance;
+    font-size: clamp(1.75rem, 3vw, 2.25rem); line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance;
 }
 /* The risk line is cased in the source text (api/_national.js caseArea):
    no text-transform here, or proper names go lowercase again. */
-.desk-risk-of { margin-top: 0.5rem; font-size: 0.875rem; color: var(--muted-foreground); text-wrap: pretty; }
+.desk-risk-of { margin-top: 0.5rem; font-size: 1rem; color: var(--muted-foreground); text-wrap: pretty; }
 .desk-deck {
     max-width: 34em;
     font-family: var(--font-reading);
@@ -360,11 +340,11 @@ code, pre { font-family: var(--font-mono); }
 }
 @media (min-width: 640px) { .desk-deck { font-size: 1.375rem; } }
 .desk-deck:empty { display: none; }
-.desk-attrib { margin-top: 0.625rem; font-size: 0.75rem; color: var(--muted-foreground); }
+.desk-attrib { margin-top: 0.875rem; font-size: 0.8125rem; color: var(--muted-foreground); }
 .desk-copy {
     max-width: 65ch;
     font-family: var(--font-reading);
-    font-size: 1.0625rem; line-height: 1.7; text-wrap: pretty;
+    font-size: clamp(1.0625rem, 1.75vw, 1.125rem); line-height: 1.65; text-wrap: pretty;
     font-variant-numeric: lining-nums proportional-nums;
 }
 .desk-copy p + p { margin-top: 1.1em; }
@@ -372,12 +352,10 @@ code, pre { font-family: var(--font-mono); }
     color: var(--brand); text-decoration: underline; text-underline-offset: 3px;
     text-decoration-color: color-mix(in oklch, var(--brand) 40%, transparent);
 }
-/* Over the forecasters' own words when no plain-English copy is on the page:
-   an eyebrow, like the page's other labels. */
+/* Keep attribution distinct when the discussion is unabridged. */
 .desk-copy .desk-copy-label {
     font-family: var(--font-sans);
-    font-size: 0.75rem; line-height: 1rem; font-weight: 500;
-    text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground);
+    font-size: 0.875rem; line-height: 1.3; font-weight: 600; color: var(--muted-foreground);
 }
 .desk-copy .desk-copy-label + p { margin-top: 0.625rem; }
 /* The original discussion, one tap under the plain-English copy: a native
@@ -414,94 +392,107 @@ code, pre { font-family: var(--font-mono); }
 }
 .desk-original-body p + p { margin-top: 1.1em; }
 
-/* Three-day rail: a row of cards. */
-.desk-rail { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
-@media (min-width: 640px) { .desk-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.desk-rail-day {
-    background: var(--card); border-width: 1px; border-radius: var(--radius);
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); padding: 1rem 1.25rem; min-width: 0;
+/* The severe outlook and warning list follow the story on phones. */
+.desk-rail { border-top-width: 1px; padding-top: 1.5rem; margin-bottom: 2rem; }
+.desk-rail::before,
+.wire-label, .office-index-label {
+    display: block;
+    font: 600 1.5rem/1.2 var(--font-reading);
+    letter-spacing: -0.025em; text-wrap: balance;
 }
-.desk-rail-day.now { border-color: color-mix(in oklch, var(--foreground) 25%, transparent); }
-.desk-rail-label { font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); }
+.desk-rail::before {
+    /* The <section> already has this accessible name. */
+    content: attr(aria-label);
+    content: attr(aria-label) / "";
+    margin-bottom: 0.375rem;
+}
+.desk-rail-day { padding-block: 1rem; }
+.desk-rail-day + .desk-rail-day { border-top-width: 1px; }
+.desk-rail-label { font-size: 0.875rem; font-weight: 600; }
 .desk-rail-level {
     display: flex; align-items: center; gap: 0.5rem;
-    margin-top: 0.375rem; font-size: 1.25rem; line-height: 1.75rem; font-weight: 600;
+    margin-top: 0.25rem; font-size: 1.0625rem; font-weight: 500;
 }
-/* Cased in the source text (api/_national.js areaCaption), like the risk
-   line: a CSS lowercase would flatten the proper names again. */
-.desk-rail-note {
-    margin-top: 0.25rem; font-size: 0.75rem; line-height: 1rem; color: var(--muted-foreground);
-    overflow-wrap: anywhere;
+.desk-rail-note, .wire-area, .desk-clock {
+    font-size: 0.8125rem; line-height: 1.5; color: var(--muted-foreground);
 }
-
-/* The Wire: a card holding a divided list. (Styled on .wire itself, not a
-   .card class: tests pin the exact class="wire" attribute.) */
-.wire {
-    margin-bottom: 1rem; background: var(--card); color: var(--card-foreground);
-    border-width: 1px; border-radius: var(--radius);
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); padding: 1.25rem 1.5rem; min-width: 0;
-}
-.wire-label { font-size: 1rem; font-weight: 600; line-height: 1.5rem; margin-bottom: 0.5rem; }
+.desk-rail-note { margin-top: 0.25rem; text-wrap: pretty; }
+.wire { min-width: 0; border-top-width: 1px; padding-top: 1.5rem; }
+.wire-label { margin-bottom: 0.875rem; }
 .wire-list { list-style: none; }
 .wire-item {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.75rem;
-    align-items: center; padding-block: 0.75rem; border-top-width: 1px;
+    display: grid; gap: 0.125rem;
+    padding-block: 0.875rem; border-top-width: 1px;
 }
-.wire-item:first-child { border-top-width: 0; }
-.wire-office { font-size: 0.875rem; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
-.wire-office a { text-decoration: underline; text-underline-offset: 4px; }
-.wire-office a:hover { color: var(--muted-foreground); }
-.wire-event {
-    justify-self: end; display: inline-flex; align-items: center;
-    border-width: 1px; border-radius: calc(var(--radius) - 2px);
-    padding: 0.125rem 0.5rem; font-size: 0.75rem; line-height: 1rem; font-weight: 500;
-    text-align: right;
+.wire-office { font-size: 0.9375rem; font-weight: 600; }
+.wire-office a {
+    display: inline-flex; align-items: center;
+    color: var(--brand); text-decoration: underline; text-underline-offset: 4px;
 }
-.wire-extreme .wire-event {
-    border-color: transparent; background: var(--destructive); color: #fff;
+.wire-office a:hover { color: var(--foreground); }
+.wire-event { font-size: 0.875rem; font-weight: 500; }
+.wire-extreme .wire-event { color: var(--destructive); font-weight: 700; }
+.wire-more { font-size: 0.9375rem; color: var(--muted-foreground); text-wrap: pretty; }
+.desk-clock { margin-top: 2rem; }
+@media (min-width: 40rem) and (max-width: 61.999rem) {
+    .desk-rail { display: grid; gap: 0.5rem 1.5rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .desk-rail::before { grid-column: 1 / -1; }
+    .desk-rail-day + .desk-rail-day { border-top: 0; }
 }
-.dark .wire-extreme .wire-event { background: color-mix(in oklch, var(--destructive) 60%, transparent); }
-.wire-area {
-    grid-column: 1 / -1; font-size: 0.75rem; line-height: 1rem; color: var(--muted-foreground);
-    overflow-wrap: anywhere;
-}
-.wire-more { padding-top: 0.75rem; border-top-width: 1px; font-size: 0.875rem; color: var(--muted-foreground); }
-.wire-label + .wire-more { border-top-width: 0; padding-top: 0; }
-@media (max-width: 479px) {
-    .wire-item { grid-template-columns: minmax(0, 1fr); }
-    .wire-event { justify-self: start; white-space: normal; text-align: left; }
+/* A wide front page puts the three-day outlook beside the lead story.
+   The natural reading and keyboard order stays intact. */
+@media (min-width: 62rem) {
+    #desk {
+        display: grid; align-items: start; align-content: start;
+        column-gap: 4rem;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        grid-template-rows: auto auto min-content;
+    }
+    #desk .page-intro { margin-bottom: 1.75rem; }
+    .local-desk { text-align: right; line-height: 1.5; margin-block: -0.6875rem 0; }
+    .desk-strip, .desk-clock, #desk-loading { grid-column: 1 / -1; }
+    .desk-strip { column-gap: 1.5rem; margin-bottom: 2.5rem; }
+    .desk-story { grid-column: 1; grid-row: 3 / span 2; margin-bottom: 0; }
+    .desk-rail { grid-column: 2; grid-row: 3; padding-top: 0; margin-bottom: 1rem; border-top: 0; }
+    .wire { grid-column: 2; grid-row: 4; }
+    /* A busy warning day needs more than one narrow column. */
+    .wire:has(.wire-item:nth-child(5)) { grid-column: 1 / -1; grid-row: 5; margin-top: 2rem; }
+    .wire-list:has(.wire-item:nth-child(5)) {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4rem;
+    }
 }
 
-.desk-clock { font-size: 0.75rem; color: var(--muted-foreground); }
-
-/* Office index (matches the SPA's #ssr-root office list) */
-.office-index { padding-bottom: 2.5rem; }
-.office-index-label {
-    font-size: 0.75rem; line-height: 1rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em;
-    color: var(--muted-foreground);
-}
+/* Office index. Keep the full list available to no-script users. */
+.office-index { border-top-width: 1px; padding-block: 2rem 2.5rem; }
 .office-index-list {
-    list-style: none; margin-top: 0.75rem; columns: 2; column-gap: 1.5rem;
-    font-size: 0.875rem; line-height: 1.5rem;
+    list-style: none; margin-top: 1.25rem; columns: 2; column-gap: 1.5rem;
+    font-size: 0.875rem; line-height: 1.6;
 }
-.office-index-list a { color: var(--muted-foreground); }
-.office-index-list a:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 4px; }
-@media (min-width: 640px) { .office-index-list { columns: 3; } }
+.office-index-list li { break-inside: avoid; }
+.office-index-list a {
+    display: inline-flex; align-items: center; min-height: 1.75rem; max-width: 100%;
+    color: var(--muted-foreground); overflow-wrap: anywhere;
+}
+.office-index-list a:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 4px; }
+@media (min-width: 42rem) { .office-index-list { columns: 3; } }
+@media (min-width: 62rem) { .office-index-list { columns: 4; } }
 
-/* ── Footer (Footer.jsx) ─────────────────────────────────────────────── */
+/* Footer */
 .site-footer { border-top-width: 1px; }
-/* Stacked and left-aligned at every width, like Footer.jsx's colophon: in
-   the 46rem column, side-by-side halves both wrapped raggedly. */
 .site-footer-inner {
-    display: flex; flex-direction: column; align-items: flex-start;
-    gap: 0.75rem; padding-block: 1.5rem; font-size: 0.875rem; line-height: 1.25rem;
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 1rem 2rem; padding-block: 1.75rem; font-size: 0.875rem; line-height: 1.55;
     color: var(--muted-foreground);
 }
+.site-footer-inner p { max-width: 58ch; }
 .site-footer a { text-decoration: underline; text-underline-offset: 4px; }
-.site-footer a:hover { color: var(--foreground); }
-.site-footer a.plain { font-weight: 500; }
+.site-footer a:hover { color: var(--brand); }
 .footer-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
-
+@media (pointer: coarse) {
+    .office-index-list a, .wire-office a, .footer-links a {
+        display: inline-flex; align-items: center; min-height: 2.75rem;
+    }
+}
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
 }

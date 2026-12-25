@@ -97,7 +97,7 @@ export function AlertsSection({ alerts, office, sectionRef }) {
         // Alerts stay a card (a UI object, not prose), tightened to the
         // reading column. The h2 keeps heading order legal for the alert
         // rows' accordion h3s.
-        <section ref={sectionRef} id="section-active-alerts" className="scroll-mt-20 pt-6 pb-10">
+        <section tabIndex={-1} ref={sectionRef} id="section-active-alerts" className="discussion-section pt-6 pb-10">
             <Card className="gap-3 py-5">
                 <CardHeader className="px-5">
                     <CardTitle><h2>Active alerts</h2></CardTitle>

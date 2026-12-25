@@ -47,8 +47,9 @@ const PAD = 70;
 const MEASURE = WIDTH - 2 * PAD;
 const SERIF = '"Source Serif 4", Georgia, serif';
 const SANS = 'system-ui, sans-serif';
-const INK = '#0a0a0a';
-const MUTED = '#525252';
+const INK = '#142f40';
+const TEAL = '#096d68';
+const MUTED = '#506675';
 
 export async function renderClipping(canvas, data) {
     // Offline/blocked fonts: measure AND draw with the same fallback.
@@ -71,15 +72,17 @@ export async function renderClipping(canvas, data) {
         }
     };
 
+    // Reuse the decoded local mark. Keep the export fully functional if
+    // the icon failed to load or the reader is offline on an older cache.
+    const mark = document.querySelector?.('.nameplate img');
+    const showMark = mark?.complete && mark.naturalWidth > 0;
     y = 104;
-    line('Plaincast', '700 68px ' + SERIF);
+    line('Plaincast', '700 68px ' + SERIF, { x: PAD + (showMark ? 86 : 0) });
     line(data.stamp, '500 29px ' + SANS, { x: WIDTH - PAD, width: 582, align: 'right', color: MUTED });
     y += 32;
-    rule(4, INK);
-    y += 9;
-    rule(2, INK);
+    rule(3, TEAL);
     y += 68;
-    line(data.city.toUpperCase(), '650 32px ' + SANS);
+    line(data.city, '650 36px ' + SANS, { color: TEAL });
     if (data.headline) {
         y += 8;
         paragraph(data.headline, '600 72px ' + SERIF, 80);
@@ -92,7 +95,7 @@ export async function renderClipping(canvas, data) {
         y += 55;
         rule(2, '#d4d4d4');
         y += 59;
-        line('WHAT FORECASTERS ARE WATCHING', '650 27px ' + SANS, { color: MUTED });
+        line('What forecasters are watching', '650 32px ' + SANS, { color: TEAL });
         paragraph(data.watch, '400 40px ' + SERIF, 54);
     }
     y += 63;
@@ -100,12 +103,13 @@ export async function renderClipping(canvas, data) {
     y += 56;
     line('Based on the National Weather Service discussion', '500 29px ' + SANS, { color: MUTED });
     y += 47;
-    line(data.url.replace(/^https:\/\//, ''), '500 29px ' + SANS, { color: '#0f766e' });
+    line(data.url.replace(/^https:\/\//, ''), '500 29px ' + SANS, { color: TEAL });
 
     canvas.width = WIDTH;
     canvas.height = y + 58;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#fbfcfa';
     ctx.fillRect(0, 0, WIDTH, canvas.height);
+    if (showMark) ctx.drawImage(mark, PAD, 41, 76, 76);
     for (const row of rows) {
         ctx.fillStyle = row.color;
         if (row.height) {

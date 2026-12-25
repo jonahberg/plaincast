@@ -299,13 +299,17 @@ describe('touch hit areas (pointer: coarse)', () => {
         expect(before).not.toMatch(/\.tap-target(::after)?\s*\{/);
     });
 
-    it('header controls are 44px on touch and unchanged on desktop', () => {
+    it('keeps the wordmark, office picker, sharing and menu reachable on narrow touch screens', () => {
         const header = read('shadcn/src/components/Header.jsx');
-        expect(header.match(/md:size-8 pointer-coarse:size-11/g)).toHaveLength(5);
-        // data-[size=sm]:h-8 outranks a bare variant (attribute selector), so
-        // the picker's touch height must stack the same attribute.
-        expect(header).toContain('pointer-coarse:data-[size=sm]:h-11');
-        expect(header).toContain('pointer-coarse:min-h-11');
+        const picker = read('shadcn/src/components/OfficePicker.jsx');
+        expect(header).toMatch(/className="nameplate [^"]*pointer-coarse:min-h-11"[^>]*>[\s\S]*?Plaincast\s*<\/a>/);
+        expect(header).toMatch(/aria-label="Share forecast"[^>]*className="size-11 /);
+        expect(header).toMatch(/className="[^"]*size-11 md:hidden" aria-label="Site menu"/);
+        expect(header.match(/pointer-coarse:size-11/g)).toHaveLength(2);
+        expect(picker).toMatch(/office-switch [^"]*pointer-coarse:min-h-11/);
+        expect(picker).toMatch(/role="option"[^>]*min-h-11/);
+        expect(picker).toContain('aria-label="Search offices"');
+        expect(picker).toContain('Use my location');
     });
 
     it('select rows (office and edition pickers) are 44px on touch', () => {
@@ -314,11 +318,16 @@ describe('touch hit areas (pointer: coarse)', () => {
         expect(item).toContain('pointer-coarse:min-h-11');
     });
 
-    it('phones reach the National Desk from the header (an icon link where md+ has the text nav)', () => {
+    it('the site menu gives phones named National Desk, history and theme controls', () => {
         const header = read('shadcn/src/components/Header.jsx');
-        expect(header).toContain('className="md:hidden pointer-coarse:size-11"');
-        expect(header).toMatch(/<a href="\/national\/" aria-label="The National Desk[^"]*">\s*<Newspaper \/>/);
-        expect(header).toContain('<nav aria-label="Site" className="hidden shrink-0 items-center gap-1 md:flex">');
+        for (const key of ['Site', 'Mobile']) {
+            const nav = header.split('<nav aria-label="' + key + '"')[1].split('</nav>')[0];
+            expect(nav).toContain('href="/national/"');
+            expect(nav).toContain('National Desk');
+            expect(nav).toContain('href={changelogHref}');
+        }
+        expect(header).toContain('onClick={onToggleTheme}>{themeIcon}Use');
+        expect(css).toMatch(/\.mobile-links :is\(a,button\)[^}]*min-height: 3rem/);
     });
 
     it('section nav, tabs, edition picker, alert status and intro links have targets', () => {

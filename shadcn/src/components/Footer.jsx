@@ -41,10 +41,10 @@ function OfficeLink({ code, office, className = '' }) {
 // #ssr-root is separate and unchanged.)
 export function Footer({ office, rawUrl }) {
     return (
-        <footer className="border-t">
-            <div className="mx-auto max-w-reading px-4 py-8 text-sm text-muted-foreground sm:px-6">
+        <footer className="border-t bg-muted/60">
+            <div className="mx-auto max-w-reading px-5 py-10 text-sm text-muted-foreground sm:px-8">
                 <nav aria-label="All Plaincast forecast offices">
-                    <h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                    <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
                         The forecast, office by office
                     </h2>
                     <p className="mt-2">
