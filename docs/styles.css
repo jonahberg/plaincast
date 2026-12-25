@@ -301,6 +301,7 @@ code, pre { font-family: var(--font-mono); }
 }
 .office-directory nav a { font-size: .875rem; color: var(--foreground); }
 .office-directory nav a span {
+    flex-shrink: 0; white-space: nowrap;
     color: var(--muted-foreground); font-size: .8125rem; font-variant-numeric: tabular-nums;
 }
 .office-region + .office-region { margin-top: 2.25rem; }
