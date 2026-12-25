@@ -25,7 +25,7 @@
 //                  have since expired; the app drops those client-side
 //                  (dropExpiredAlerts in src/lib/nws.js), so an offline
 //                  reader never sees an expired Warning as live.
-const CACHE = 'plaincast-shadcn-v11';
+const CACHE = 'plaincast-shadcn-v12';
 const NWS_CACHE = 'plaincast-shadcn-nws-v3';
 const NWS_MAX = 60;
 // This build's hashed /assets/* files: the entry, its CSS, vendor and the
@@ -35,7 +35,7 @@ const NWS_MAX = 60;
 // (the source, `vite preview`), only the shell is precached and each asset is
 // cached on first use.
 const ASSETS = [];
-const PRECACHE = ['/', '/theme-init.js', ...ASSETS];
+const PRECACHE = ['/', '/theme-init.js', '/icon.svg', ...ASSETS];
 const SHELL_PATH = /^\/(?:o\/[A-Z]{3}\/)?$/;
 
 self.addEventListener('install', (event) => {
@@ -125,9 +125,9 @@ self.addEventListener('fetch', (event) => {
     // The pre-paint theme script: network-first (it is revalidated on every
     // load), but offline it comes from the precache, so a dark-mode reader
     // does not get a light page.
-    if (url.origin === location.origin && url.pathname === '/theme-init.js') {
+    if (url.origin === location.origin && ['/theme-init.js', '/icon.svg'].includes(url.pathname)) {
         event.respondWith(
-            fetch(request).catch(() => caches.match('/theme-init.js', { cacheName: CACHE }).then(hit => hit || Response.error()))
+            fetch(request).catch(() => caches.match(url.pathname, { cacheName: CACHE }).then(hit => hit || Response.error()))
         );
         return;
     }

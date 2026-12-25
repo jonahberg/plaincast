@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { ListFilter, Loader2 } from 'lucide-react';
 
 import { OFFICE_NAMES, OFFICE_TIMEZONES } from '@data/offices.js';
 import { computeDiff, renderDiffHTML } from '@data/diff.js';
@@ -9,7 +9,10 @@ import { fetchAFDList, fetchChangelog, fetchProduct, historyItems } from '@/lib/
 import { formatInZone } from '@/lib/format';
 import { recurringTopics, revisionSummary, storyExcerpts } from '@/lib/history';
 import { priorEditionId, readMarker } from '@/lib/visit';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select, SelectContent, SelectGroup, SelectItem, SelectLabel,
+    SelectSeparator, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
 import { track } from '@/lib/track';
 import {
     Accordion,
@@ -63,7 +66,7 @@ function dateline(time, tz) {
 // from the published revision. The full source diff stays available.
 function Excerpt({ excerpt, tz, time }) {
     return (
-        <div className="max-w-[65ch] font-serif text-[1.0625rem] leading-[1.6] text-pretty"
+        <div className="text-pretty"
             dangerouslySetInnerHTML={{ __html: translateToPlainEnglish(excerpt.text, tz, time) }} />
     );
 }
@@ -101,84 +104,96 @@ function EntrySummary({ office, entry, tz }) {
     return (
         <div ref={ref}>
             {(state.status === 'idle' || state.status === 'loading') && (
-                <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Loader2 className="size-3 animate-spin" aria-hidden="true" /> Summarizing…
+                <p className="inline-flex items-center gap-2 font-sans text-[13px] text-muted-foreground">
+                    <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden="true" /> Summarizing…
                 </p>
             )}
             {state.status === 'failed' && (
                 fallback ? (
                     <>
-                        <p className="mb-1 text-xs text-muted-foreground">NWS excerpt · {fallback.key}</p>
+                        <p className="mb-1 font-sans text-[13px] text-muted-foreground">NWS excerpt · {fallback.key}</p>
                         <Excerpt excerpt={fallback} tz={tz} time={entry.time} />
                     </>
-                ) : <p className="text-sm text-muted-foreground">Revised sections include {entry.changedKeys.join(', ')}.</p>
+                ) : <p className="font-sans text-sm text-muted-foreground">Revised sections include {entry.changedKeys.join(', ')}.</p>
             )}
-            {state.status === 'done' && <p className="max-w-[65ch] font-serif text-[1.0625rem] leading-[1.6] text-pretty">{state.text}</p>}
-            {state.status === 'quiet' && <p className="max-w-[65ch] font-serif text-[1.0625rem] leading-[1.6] text-muted-foreground">{state.text}</p>}
+            {state.status === 'done' && <p className="text-pretty">{state.text}</p>}
+            {state.status === 'quiet' && <p className="text-muted-foreground">{state.text}</p>}
         </div>
     );
 }
 
 function Entry({ entry, office, tz, isLatest, onOpenEdition, excerpt }) {
     const href = isLatest ? `/o/${office}/` : `/o/${office}/?edition=${encodeURIComponent(entry.id)}`;
+    const day = formatInZone(entry.time, { weekday: 'short', month: 'short', day: 'numeric', timeZone: tz });
+    const clock = formatInZone(entry.time, { hour: 'numeric', minute: '2-digit', timeZone: tz, timeZoneName: 'short' });
+    const label = dateline(entry.time, tz);
     return (
-        <article className="space-y-2 border-t py-5">
-            <h2 className="text-[13px] font-medium text-muted-foreground">
-                <time dateTime={entry.time.toISOString()}>{dateline(entry.time, tz)}</time>
-                {isLatest && <span className="text-foreground"> · Latest</span>}
-            </h2>
-            {excerpt ? (
-                <Excerpt excerpt={excerpt} tz={tz} time={entry.time} />
-            ) : entry.changedKeys.length ? (
-                <EntrySummary office={office} entry={entry} tz={tz} />
-            ) : (
-                <p className="font-serif text-[1.0625rem] leading-[1.6] text-muted-foreground">
-                    The discussion is unchanged.
-                </p>
-            )}
-            <Accordion type="single" collapsible>
-                <AccordionItem value="diff">
-                    <div className="flex flex-wrap items-center gap-x-6">
-                        <a
-                            href={href}
-                            onClick={(e) => {
-                                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                                e.preventDefault();
-                                onOpenEdition(isLatest ? null : entry.id);
-                                window.scrollTo({ top: 0 });
-                            }}
-                            className="inline-flex min-h-8 items-center text-[13px] font-medium text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-brand pointer-coarse:min-h-11"
-                        >
-                            Read this edition
-                        </a>
-                        {entry.changed.length > 0 && (
-                            <AccordionTrigger className="min-h-8 items-center gap-1 py-1 text-[13px] text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
-                                Compare text
-                            </AccordionTrigger>
+        <li className="relative before:absolute before:top-9 before:left-1 before:h-full before:w-px before:bg-border last:before:hidden md:before:top-11">
+            <article className="ml-5 grid min-w-0 gap-2 border-b py-6 sm:ml-7 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-8 md:py-8">
+                <h2 className="flex flex-wrap items-baseline gap-x-3 text-sm leading-6 md:block">
+                    <span aria-hidden="true" className={`absolute top-8 left-0 size-[9px] rounded-full border-2 ring-[5px] ring-background md:top-10 ${isLatest ? 'border-brand bg-brand' : 'border-muted-foreground bg-background'}`} />
+                    <time dateTime={entry.time.toISOString()} className="flex flex-wrap items-baseline gap-x-2 tabular-nums md:block">
+                        <span className="font-semibold md:block md:text-base">{day}</span>{' '}
+                        <span className="text-muted-foreground">{clock}</span>
+                    </time>
+                    {isLatest && <span className="font-semibold text-brand md:mt-1 md:block">Latest</span>}
+                </h2>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                    <div className="max-w-[65ch] font-serif text-[1.0625rem] leading-[1.55] sm:text-[1.1875rem]">
+                        {excerpt ? (
+                            <Excerpt excerpt={excerpt} tz={tz} time={entry.time} />
+                        ) : entry.changedKeys.length ? (
+                            <EntrySummary office={office} entry={entry} tz={tz} />
+                        ) : (
+                            <p className="text-muted-foreground">The discussion is unchanged.</p>
                         )}
                     </div>
-                    {entry.changed.length > 0 && (
-                        <AccordionContent className="min-w-0">
-                            <p className="pt-2 text-[13px] text-muted-foreground">
-                                Compared with {dateline(entry.prevTime, tz)}.
-                                {entry.forecaster && <> Forecaster {entry.forecaster}.</>}
-                            </p>
-                            <div className="space-y-4 pt-4">
-                                {entry.changed.map(d => (
-                                    <div key={d.key}>
-                                        <h3 className="mb-2 text-sm font-semibold">{d.key}</h3>
-                                        <div
-                                            className="diff-prose font-mono text-xs leading-6"
-                                            dangerouslySetInnerHTML={{ __html: renderDiffHTML(d) }}
-                                        />
-                                    </div>
-                                ))}
+                    <Accordion type="single" collapsible className="mt-2">
+                        <AccordionItem value="diff">
+                            <div className="flex flex-wrap items-center gap-x-5 sm:gap-x-7">
+                                <a
+                                    href={href}
+                                    aria-label={`Read this edition, ${label}`}
+                                    onClick={(e) => {
+                                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                                        e.preventDefault();
+                                        onOpenEdition(isLatest ? null : entry.id);
+                                        window.scrollTo({ top: 0 });
+                                    }}
+                                    className="inline-flex min-h-8 items-center text-sm font-medium text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-brand pointer-coarse:min-h-11"
+                                >
+                                    Read this edition
+                                </a>
+                                {entry.changed.length > 0 && (
+                                    <AccordionTrigger aria-label={`Compare text, ${label}`} className="min-h-8 items-center gap-1 py-1 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 [&>svg]:translate-y-0">
+                                        Compare text
+                                    </AccordionTrigger>
+                                )}
                             </div>
-                        </AccordionContent>
-                    )}
-                </AccordionItem>
-            </Accordion>
-        </article>
+                            {entry.changed.length > 0 && (
+                                <AccordionContent className="min-w-0 pb-0">
+                                    <p className="mt-3 border-t pt-4 text-[13px] leading-5 text-muted-foreground">
+                                        Compared with {dateline(entry.prevTime, tz)}.
+                                        {entry.forecaster && <> Forecaster {entry.forecaster}.</>}
+                                    </p>
+                                    <div className="space-y-5 pt-4">
+                                        {entry.changed.map(d => (
+                                            <div key={d.key}>
+                                                <h3 className="mb-2 text-sm font-semibold">{d.key}</h3>
+                                                <div
+                                                    className="diff-prose font-mono text-[13px] leading-6"
+                                                    dangerouslySetInnerHTML={{ __html: renderDiffHTML(d) }}
+                                                />
+                                            </div>
+                                        ))}
+                                    </div>
+                                </AccordionContent>
+                            )}
+                        </AccordionItem>
+                    </Accordion>
+                </div>
+            </article>
+        </li>
     );
 }
 
@@ -275,6 +290,16 @@ export function ChangelogView({ office, onOpenEdition, announce, lastVisitId }) 
             ? entries.filter(entry => items.findIndex(item => item.id === entry.id) < state.boundary)
             : entries;
     const missing = products.some(p => !p);
+    // Topic excerpts run in reading order. An older batch prepends to those
+    // results, so offer pagination at that end of the timeline.
+    const earlier = state.more && choice !== 'since' && (
+        <div className="flex justify-center py-5">
+            <Button variant="outline" onClick={loadMore} disabled={state.loadingMore} className="min-h-10 shadow-none pointer-coarse:min-h-11">
+                {state.loadingMore && <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />}
+                Earlier editions
+            </Button>
+        </div>
+    );
 
     return (
         <>
@@ -282,7 +307,7 @@ export function ChangelogView({ office, onOpenEdition, announce, lastVisitId }) 
 
             {state.status === 'error' && (
                 <Alert variant="destructive">
-                    <AlertTitle>Couldn't load the changelog</AlertTitle>
+                    <AlertTitle>Couldn’t load forecast history</AlertTitle>
                     <AlertDescription>
                         <p>{state.message}</p>
                         <Button variant="outline" size="sm" className="tap-target mt-2" onClick={() => setAttempt(a => a + 1)}>
@@ -293,23 +318,33 @@ export function ChangelogView({ office, onOpenEdition, announce, lastVisitId }) 
             )}
 
             {state.status === 'ready' && (
-                <div className="border-b">
+                <>
                     {(since || topics.length > 0) && (
-                        <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y py-3">
                             <Select value={choice} onValueChange={setFilter}>
-                                <SelectTrigger aria-label="Filter forecast history" size="sm" className="tap-target">
+                                <SelectTrigger aria-label="Filter forecast history" className="w-full justify-start border-input bg-background font-medium shadow-none hover:bg-accent data-[size=default]:h-10 sm:w-56 pointer-coarse:data-[size=default]:h-11 [&>svg:last-child]:ml-auto">
+                                    <ListFilter className="size-4 text-brand" aria-hidden="true" />
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {since && <SelectItem value="since">Since your last visit</SelectItem>}
                                     <SelectItem value="all">All updates</SelectItem>
-                                    {topics.map(topic => <SelectItem key={topic} value={topic}>{topic}</SelectItem>)}
+                                    {since && <SelectItem value="since">Since your last visit</SelectItem>}
+                                    {topics.length > 0 && (
+                                        <>
+                                            <SelectSeparator />
+                                            <SelectGroup>
+                                                <SelectLabel>Weather topics</SelectLabel>
+                                                {topics.map(topic => <SelectItem key={topic} value={topic}>{topic}</SelectItem>)}
+                                            </SelectGroup>
+                                        </>
+                                    )}
                                 </SelectContent>
                             </Select>
-                            <span className="text-[13px] text-muted-foreground" role="status">
+                            <span className="text-[13px] leading-5 text-muted-foreground sm:text-sm" role="status" aria-atomic="true">
                                 {following ? 'Revised NWS excerpts, oldest first'
                                     : choice === 'since' && since ? `After the ${dateline(since.time, tz)} edition`
                                         : 'Newest first'}
+                                <span className="sr-only">. {visible.length} {visible.length === 1 ? 'update' : 'updates'} shown.</span>
                             </span>
                         </div>
                     )}
@@ -318,31 +353,28 @@ export function ChangelogView({ office, onOpenEdition, announce, lastVisitId }) 
                             Some editions could not be loaded. Comparisons use the nearest available text.
                         </p>
                     )}
-                    {visible.length === 0 && (
+                    {following && earlier}
+                    {visible.length > 0 ? (
+                        <ol role="list" aria-label={following ? `${choice} revisions` : 'Forecast updates'}>
+                            {visible.map(entry => (
+                                <Entry
+                                    key={entry.id}
+                                    entry={entry}
+                                    excerpt={entry.excerpts.get(choice)}
+                                    office={office}
+                                    tz={tz}
+                                    isLatest={entry.id === latestId}
+                                    onOpenEdition={onOpenEdition}
+                                />
+                            ))}
+                        </ol>
+                    ) : (
                         <p className="border-t py-6 text-sm text-muted-foreground">
                             No editions are available to compare yet.
                         </p>
                     )}
-                    {visible.map(entry => (
-                        <Entry
-                            key={entry.id}
-                            entry={entry}
-                            excerpt={entry.excerpts.get(choice)}
-                            office={office}
-                            tz={tz}
-                            isLatest={entry.id === latestId}
-                            onOpenEdition={onOpenEdition}
-                        />
-                    ))}
-                    {state.more && choice !== 'since' && (
-                        <div className="flex justify-center border-t py-6">
-                            <Button variant="outline" onClick={loadMore} disabled={state.loadingMore} className="tap-target">
-                                {state.loadingMore && <Loader2 className="animate-spin" aria-hidden="true" />}
-                                Earlier editions
-                            </Button>
-                        </div>
-                    )}
-                </div>
+                    {!following && earlier}
+                </>
             )}
         </>
     );

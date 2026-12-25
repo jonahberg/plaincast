@@ -76,8 +76,8 @@ export function ShareDialog({ office, shareUrl, issuedAt, brief, trigger, onClos
                     <DialogDescription>{data.title}{data.stamp && ' · ' + data.stamp}</DialogDescription>
                 </DialogHeader>
                 {data.filename && !image?.failed && (
-                    <div className="flex max-h-[52dvh] justify-center overflow-auto rounded-sm border bg-muted">
-                        <canvas ref={setCanvas} className="h-auto w-full self-start bg-white" role="img"
+                    <div className="flex justify-center">
+                        <canvas ref={setCanvas} className="h-auto max-h-[54dvh] w-auto max-w-full self-start rounded-sm border bg-white" role="img"
                             aria-label={[data.headline, data.summary, data.watch].filter(Boolean).join(' ')} />
                     </div>
                 )}

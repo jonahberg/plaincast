@@ -1,124 +1,55 @@
 # Design System — Plaincast
 
-## CURRENT SYSTEM — shadcn/ui, reading-first (2026-11-11)
+## Current design, December 25, 2026
 
-Built in the Nov 11 2026 polish pass, which Jonah commissioned ("let's do it all") and
-approves by merging PR #47. Three calls in it were made for him and are his to overrule:
-the Active Alerts section sits last unless a Severe/Extreme warning is live, calm offices
-show a muted "No active alerts" status line, and the National Desk body defaults to the
-plain-English version. It builds on the shadcn/ui
-decision of 2026-09-25 and stays inside shadcn: the same components and the same neutral
-tokens. What it adds is a reading layout and an identity. It covers the whole site: the
-React app at `/` and `/o/CODE/`, its server-rendered digest (`#ssr-root`), and the
-server-rendered `/national/`, `/about`, `/contact`, `/privacy`, `/developers` and 404.
+The first screen should answer what is happening in the region, when the
+office issued its forecast and what has changed. Keep the underlying
+discussion, alerts and the meteorologists’ qualifications easy to reach.
 
-**Sources of truth**
-- Tokens and type: `shadcn/src/index.css`.
-- Server-rendered pages: `docs/styles.css` mirrors those tokens verbatim, and
-  `tests/site-chrome.test.js` pins the mirror, including `--brand`, `--ring` and
-  `--font-reading`.
-- Components: `shadcn/src/components/`.
-- Theme choice: `localStorage['plaincast-theme']` on every page, with dark mode as the
-  `.dark` class.
+### Type and color
 
-**Type**
-- **Reading face: Source Serif 4** (OFL), self-hosted. It lives at
-  `docs/fonts/source-serif-4-latin.woff2` (variable, wght 400–700) and is served at
-  `/fonts/` under CSP `font-src 'self'`.
-  - The roman is subset by `scripts/subset-reading-font.py` to the CSS `unicode-range`
-    and the features the site uses (browser defaults + `pnum`/`tnum`). A new
-    `font-variant-*` value (small caps, oldstyle figures, fractions) needs that script
-    re-run with the feature added.
-  - The roman is preloaded in every shell. The italic is declared but not preloaded.
-  - A metric-matched fallback, `'Plaincast Serif Fallback'`, is Georgia tuned with
-    `size-adjust` and the ascent/descent overrides. Its set width is within 0.5% of
-    Source Serif 4, so the swap does not reflow lines.
-  - Tailwind token: `--font-serif`, which resolves to `var(--font-reading)`, so
-    `font-serif` works.
-- **The serif is for reading text only:**
-  - the page `<h1>`
-  - the key-takeaway lede
-  - section titles
-  - `.plain-prose`
-  - the "Since the … update" sentence
-  - changelog summary sentences
-  - the SSR digest
-  - on the server-rendered pages: `.page-title`, `.page-prose`, and the National Desk
-    headline, deck and running copy
-- **System sans for all chrome:** header and nav, eyebrows, meta rows, badges, tabs, buttons,
-  tooltips, the almanac strip and the footer.
-- **The "Original" AFD text** uses the system mono stack at 13px / 1.6 on the muted inset.
-- **No other webfonts.** Fraunces, DM Sans and JetBrains Mono are not loaded anywhere live.
-  `docs/fonts/fonts.css` serves only the legacy client.
-- **Scale**
-  | Element | Size / line height | Other |
-  |---|---|---|
-  | h1 | 2.5rem / 1.1 (2rem on phones) | 600, −0.02em |
-  | Lede | 1.375rem / 1.45 (1.1875rem on phones) | |
-  | Key Messages list | 1.125rem / 1.5 | |
-  | Section titles | 1.5rem | 600, tight |
-  | Prose | 17px / 1.7 | |
-  | Eyebrows | sans 12px uppercase | tracking 0.08em, muted |
-  | Meta | sans 13px | muted |
-- **Numerals:** prose uses lining, proportional figures and the almanac uses tabular ones.
-  Always write the longhand `font-variant-numeric`, never the `font-variant` shorthand.
+- Use the existing shadcn/ui components and Tailwind theme. Tokens are in
+  shadcn/src/index.css and mirrored in docs/styles.css for the National Desk,
+  trust pages and 404. tests/site-chrome.test.js checks both themes.
+- Paper #fbfcfa, ink #142f40 and teal #096d68. Night paper #101e28, light ink
+  #edf5f6 and teal #72dcca. Amber identifies the sun and a deeper amber
+  distinguishes ordinary active notices. Red identifies severe warnings
+  and errors. Always name an alert in text.
+- Source Serif 4 (OFL) for the wordmark, headline, lead, article headings and
+  reading text. The self-hosted roman is preloaded and the italic loads on
+  demand. Keep the tuned Georgia fallback. The browser has no third-party
+  font dependency. Changes to the numeral or character set require checking
+  scripts/subset-reading-font.py. Use font-variant-numeric longhand.
+- Set controls, datelines, labels and conditions in the system sans stack.
+  Use system monospace for the original forecast and text differences.
+- The nameplate uses the same horizon mark as the site icon and the
+  downloadable edition. Preserve the name at every screen width.
+- All pages share localStorage['plaincast-theme'] and the .dark class.
 
-**Colour: one accent, teal `--brand`**
-- Values: light `#0F766E` (5.5:1 on the background), dark `#2DD4BF` (10.6:1). Registered
-  as `--color-brand`.
-- **It may be used only for:**
-  - links inside prose and the intro block
-  - the active section-nav item, as a 2px underline
-  - the 2px left rule of the "Since the … update" callout
-  - takeaway list markers
-  - jargon-term underlines
-  - focus rings (`--ring` is solid brand, and shadcn applies it at 50%)
-- Nothing else. `--primary` stays neutral, so buttons are not teal.
-- Everything else uses the stock neutral shadcn tokens. There are no gradients, and no
-  shadows beyond the shadcn defaults.
+### Reading order and layout
 
-**Layout**
-- **One centered reading column**, `max-w-reading` = 46rem, with 24px side padding at sm and
-  up and 16px on phones. The header bar, the page and the footer all share its edges, on
-  the server-rendered pages too (`.container`).
-- **Measure:** prose is capped at `65ch`. At 1440px that is about 69 characters per line.
-- **Header:** below `md` the National Desk is a newspaper icon link in the nav's slot; below
-  `sm` the picker shows the office name only; Share hides below 375px.
-- **Forecast sections are ruled editorial blocks, not cards.**
-  - Each has a hairline `border-t` and about 2.5rem of vertical padding.
-  - The serif `<h2>` title sits on the left. On the right of the same row sit the
-    Plain English / Original / What changed tabs, as a small quiet segmented control,
-    with one attribution above the discussion.
-  - On phones the tabs drop under the title.
-- **Cards only for UI objects:** active alerts, the National Desk rail and wire, and
-  dialogs and popovers. Prose is never boxed. On the trust pages the article is not a card,
-  and the National Desk story is a ruled block.
-- **Intro block order (December 2026):**
-  1. Source and regional office, then a sentence-case headline. A long fallback lead uses the place as the heading.
-  2. Local issue time, edition picker and alert status. The original NWS alerts stay accessible even if the summary is unavailable.
-  3. A brief regional outlook, then an optional note on a specific uncertainty. No global confidence score.
-  4. One meaningful revision or verified quiet update, plus a link to forecast history. RSS lives there and in the footer.
-  5. One attribution for the reading view. Detailed narrative precedes the full synopsis. Almanac and explainer follow the discussion.
-- **History and sharing:** topic filters show revised excerpts in chronological order. The share dialog previews a dated, downloadable clipping containing the same brief.
-- **Nothing painted moves** once the page is on screen (the server embeds the edition, its
-  AI translations and the changelog sentence, so the first paint is the finished page):
-  - The Active Alerts card is the LAST section, so live alerts arriving append below. It is
-    pinned first only while a Severe/Extreme warning is live (safety outranks stability).
-  - The almanac reserves its "Now" and "Normal high" cells for the latest edition (blank
-    while loading). A reading that settles empty drops its cell and the rest close up; 4 to
-    6 cells stay two rows on phones and one from sm, so the strip's height never changes.
-    CTP, MQT and RNK never reserve "Normal high".
-  - The "A newer edition has been issued" notice floats over the bottom of the viewport
-    instead of entering the flow above the forecast.
-- **Touch targets:** on a coarse pointer every control has at least a 44×44 CSS px hit area.
-  Compact controls (tabs, intro links, the edition picker, history) keep their look and grow
-  an invisible `.tap-target` ::after (`src/index.css`); header buttons, the section nav and footer
-  links grow their own box with `pointer-coarse:` utilities. A fine pointer is unchanged.
-- **Footer office index:** below `sm` a collapsed accordion, one 44px row per region opening to a
-  two-column list of 44px rows; from `sm` up the multi-column grid. The server-rendered index in
-  `#ssr-root` is separate and unchanged.
-- **Headings are sequential:** h1, then h2 (the explainer trigger, "Active alerts", section
-  titles, changelog editions), then h3 only beneath an h2.
+- Use a 71rem frame with 32px gutters on desktop, 20px on phones. At 900px
+  and up, use the right column for the local almanac and then the section
+  index. Keep prose within 65ch. On small screens give the story the whole
+  width. Keep navigation reachable while reading using a native section menu.
+- Show place, issue time, headline, editions, alerts and lead. Give a concrete
+  uncertainty and a verified revision separate space if provided. Unavailable
+  comparisons cannot be described as unchanged. Credit the source once.
+- The illustration charts the fraction of daylight at the office. After
+  sunset the moon shows the approximate phase. Terrain is decorative.
+  No forecast or cloud cover is inferred from it. Keep today's almanac
+  off archival views. No fabricated temperatures when the station is down.
+- In the full discussion pin active severe or extreme warnings before the
+  narrative. Other live alerts follow it. Keep the status line in position
+  during loading. Show a pending issue as a compact, dismissible action.
+- Use a chronological timeline for history, including the selected topic
+  and sort direction. Exact-edition links and dated PNGs use the edition on
+  screen. Preserve full summaries and qualifications in the exported image.
+- Use a search field for office choice. Retain region lists, keyboard support,
+  the user-triggered location option, and links to every office in the footer.
+- Keep coarse-pointer targets at least 44px, respect reduced motion, and
+  keep the keyboard reading position synchronized with deliberate jumps.
+  Include an h1 in main, followed by h2 sections and then h3 subsections.
 
 Everything below ("The Dispatch" and the earlier editorial system) is ARCHIVED. It is kept
 for history and is no longer to be followed. Where an archived section names Source Serif 4
