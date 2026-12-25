@@ -34,6 +34,7 @@
 import { createHash } from 'node:crypto';
 import { annotateZuluTimes, getTranslationCalendarContext, stripHeaderStamp } from './_forecast-time.js';
 import { sanitizeTranslation } from './_translation-output.js';
+import { cleanBrief } from './_editorial.js';
 import { sectionKey, storeRead, storeWrite, TRANSLATION_TTL } from './_shared-cache.js';
 
 export function sectionPrompt(office, issuanceTime, text) {
@@ -79,4 +80,26 @@ export async function storeReusedSection(office, issuanceTime, section, text) {
     if (typeof text !== 'string' || !text.trim()) return false;
     const hash = sectionHash(office, section.key, issuanceTime, section.text);
     return storeWrite(sectionKey(office, hash), { office, key: section.key, hash, text }, { ttl: TRANSLATION_TTL });
+}
+
+// An aviation-only amendment should not lose the public brief. Reuse it
+// only on the same office-local day, with the same public sections in the
+// same order and no change to any of their calendar-dependent prompts.
+// Domain-separate it from per-section hashes in the same ts cache family.
+export function briefHash(office, issuanceTime, sections) {
+    if (!sections.length || !Number.isFinite(Date.parse(issuanceTime))) return null;
+    const { localDateLabel } = getTranslationCalendarContext(office, issuanceTime);
+    const hashes = sections.map(s => sectionHash(office, s.key, issuanceTime, s.text));
+    return createHash('sha256').update(JSON.stringify(['brief', office, localDateLabel, hashes])).digest('hex');
+}
+
+export async function findReusedBrief(office, hash) {
+    const r = await storeRead(sectionKey(office, hash));
+    const entry = r.ok && r.value;
+    if (entry?.office !== office || entry.hash !== hash || entry.key !== 'brief') return null;
+    return cleanBrief(entry.brief);
+}
+
+export function storeReusedBrief(office, hash, brief) {
+    return storeWrite(sectionKey(office, hash), { office, key: 'brief', hash, brief }, { ttl: TRANSLATION_TTL });
 }

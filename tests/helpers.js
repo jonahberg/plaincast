@@ -119,7 +119,10 @@ export function parseSections(text) {
         if (bareNameMatch) {
             const candidate = bareNameMatch[1].trim();
             const words = candidate.split(/\s+/);
-            if (words.length <= 3 && !/\d/.test(candidate) && candidate.length <= 20) {
+            // "Flooding possible." is weather, not a byline.
+            if (words.length <= 3 && candidate.length <= 20 && !/[.]$/.test(candidate)
+                && !/\b(?:snow|wind|rain|ice|flood\w*|storm\w*|hail|fog|heat|tornado\w*|warning|possible|likely|expected|today|tonight|none)\b/i.test(candidate)
+                && words.every(word => /^[A-Z]/.test(word))) {
                 if (!forecaster) forecaster = candidate;
                 s.text = s.text.replace(bareNameMatch[0], '').trim();
             }

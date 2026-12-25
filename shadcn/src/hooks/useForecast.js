@@ -6,7 +6,7 @@ import { fetchEditionSnapshot } from '@/lib/ai';
 import { onDemand } from '@/lib/on-demand';
 import { currentRoute, officeUrl } from '@/lib/route';
 import {
-    dropExpiredAlerts, fetchAFDList, fetchAlerts, fetchChangelog, fetchConditions, fetchProduct, historyItems,
+    dropExpiredAlerts, fetchAFDList, fetchAlerts, fetchChangelog, fetchConditions, fetchProduct, historyItems, verifiedChange,
 } from '@/lib/nws';
 import { loadLastEdition, saveLastEdition } from '@/lib/offline';
 import { track } from '@/lib/track';
@@ -67,7 +67,7 @@ export function useForecast({ initial, office, editionId, inChangelog, renderedR
     const [conditions, setConditions] = useState(null);
     // A changelog the server already resolved for this issuance renders
     // with the page instead of arriving above it later.
-    const [changelog, setChangelog] = useState(() => (initial.boot?.changelog?.changelog ? initial.boot.changelog : null));
+    const [changelog, setChangelog] = useState(() => verifiedChange(initial.boot?.changelog));
     // True while the sentence for the edition on screen is still being
     // fetched: the intro holds its place (src/components/PageIntro.jsx) so
     // the arrival fills in rather than pushing everything below it down.
@@ -163,7 +163,8 @@ export function useForecast({ initial, office, editionId, inChangelog, renderedR
         try {
             const graph = await fetchAFDList(code);
             if (gen !== generation.current) return;
-            const items = historyItems(graph, HISTORY_LIMIT);
+            // An edition opened through forecast history can be older than the compact picker.
+            const items = historyItems(graph, targetEditionId ? 40 : HISTORY_LIMIT);
             setEditions(items);
             if (!items.length) throw new Error('No forecast discussions found for this office.');
 
@@ -199,6 +200,7 @@ export function useForecast({ initial, office, editionId, inChangelog, renderedR
             if (!product) throw new Error('No forecast discussions found for this office.');
 
             const next = productToState(product, {
+                office: code,
                 rawUrl,
                 productId: product.id || target?.id || null,
                 archived,
@@ -225,6 +227,7 @@ export function useForecast({ initial, office, editionId, inChangelog, renderedR
             const cached = loadLastEdition(code);
             if (cached?.product?.productText) {
                 setState(productToState(cached.product, {
+                    office: code,
                     rawUrl: cached.rawUrl || null,
                     offline: true,
                     savedAt: cached.savedAt || null,

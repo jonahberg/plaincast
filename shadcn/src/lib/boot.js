@@ -8,6 +8,8 @@
 // Everything here is defensive: anything malformed reads as "no boot data"
 // and the app loads the way it always has.
 
+import { readBrief } from './brief.js';
+
 export const BOOT_ELEMENT_ID = 'plaincast-boot';
 const ID_RE = /^[\w.:-]{1,64}$/;
 const OFFICE_RE = /^[A-Z]{3}$/;
@@ -46,6 +48,9 @@ export function parseBoot(text) {
         translations,
         translationsComplete: Boolean(translations) && d.translationsComplete === true,
     };
+
+    const brief = readBrief(d.brief);
+    if (brief) boot.brief = brief;
 
     // `changelog` absent = unknown (the app fetches it); present = the
     // server's definitive answer for this issuance (null sentence = none).

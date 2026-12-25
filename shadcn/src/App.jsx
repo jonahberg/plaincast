@@ -4,6 +4,8 @@ import { FileWarning, RefreshCw, WifiOff, X } from 'lucide-react';
 import { OFFICE_NAMES, OFFICE_TIMEZONES } from '@data/offices.js';
 import { isUntranslatable } from '@data/untranslatable.js';
 import { extractTakeaway, hasRealAlerts, reorderSections } from '@/lib/afd';
+import { useLastVisit } from '@/hooks/useLastVisit';
+import { useBrief } from '@/hooks/useBrief';
 import { primeIssuanceTranslations } from '@/lib/ai';
 import { bootFor, readBoot } from '@/lib/boot';
 import { ALERTS_KEY, alertStatusSummary, alertStatusVariants, withAlertsSection } from '@/lib/alert-status';
@@ -20,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { Header } from '@/components/Header';
-import { PageIntro } from '@/components/PageIntro';
+import { Almanac, PageIntro } from '@/components/PageIntro';
 import { Explainer } from '@/components/Explainer';
 import { SectionNav } from '@/components/SectionNav';
 import { ForecastSection } from '@/components/ForecastSection';
@@ -64,6 +66,7 @@ function initialApp() {
     const boot = bootFor(readBoot(), loc);
     if (!boot) return { loc, boot: null, state: { status: 'loading' } };
     const state = productToState(boot.product, {
+        office: loc.office,
         rawUrl: productUrl(boot.product.id),
         productId: boot.product.id,
     });
@@ -202,7 +205,8 @@ export default function App() {
     }, [navigate, office]);
 
     const tz = OFFICE_TIMEZONES[office];
-    const ready = state.status === 'ready';
+    const ready = state.status === 'ready' && state.office === office;
+    const lastVisitId = useLastVisit(office, state.productId, editions, ready && !inChangelog && !viewingHistorical && !state.offline);
 
     // The parsed W/W/A section is only the coded list: live alerts replace it,
     // and a bare "None." section is dropped entirely (quiet offices otherwise
@@ -215,7 +219,13 @@ export default function App() {
             if (alerts.length) return false;          // live card replaces it
             return hasRealAlerts(s.text);              // drop the bare "None."
         });
-        return reorderSections(filtered, office, alerts.length > 0);
+        const sorted = reorderSections(filtered, office, alerts.length > 0);
+        // Lead the full discussion with detail instead of repeating the overview.
+        // Keep both NWS summaries available in the contents and original tabs.
+        const overview = s => ['Messages', 'Synopsis'].includes(s.key);
+        const story = s => ['Near Term', 'Short Term', 'Long Term', 'Discussion', 'Update', 'What has changed'].includes(s.key);
+        if (!sorted.some(story)) return sorted;
+        return [...sorted.filter(story), ...sorted.filter(overview), ...sorted.filter(s => !story(s) && !overview(s))];
     }, [ready, state.sections, alerts.length, office]);
 
     // Live alerts arrive after the page has painted, so their section goes
@@ -249,9 +259,10 @@ export default function App() {
         [ready, state.sections]
     );
 
+    const brief = useBrief(office, ready && !inChangelog ? state : null, initial.boot, tz, untranslatable);
     const takeawayHTML = useMemo(
-        () => (ready ? extractTakeaway(state.sections, tz) : ''),
-        [ready, state.sections, tz]
+        () => (ready && !brief ? extractTakeaway(state.sections, tz) : ''),
+        [ready, state.sections, tz, brief]
     );
     const takeawayFromMessages = ready && state.sections.some(s => s.key === 'Messages');
 
@@ -286,7 +297,7 @@ export default function App() {
     useEffect(() => {
         const onKey = (e) => {
             if (e.defaultPrevented) return;
-            if (e.target.closest?.('input, textarea, select, [contenteditable], [role="combobox"], [role="listbox"], [data-slot="select-trigger"]')) return;
+            if (e.target.closest?.('input, textarea, select, [contenteditable], [role="combobox"], [role="listbox"], [role="dialog"], [data-slot="select-trigger"]')) return;
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             if (e.key === '?') {
                 e.preventDefault();
@@ -326,7 +337,7 @@ export default function App() {
         return refCallbacks.current.get(key);
     }, []);
 
-    const shareUrl = officeUrl(office, viewingHistorical ? state.productId : null, view).toString();
+    const shareUrl = officeUrl(office, ready ? state.productId : null, view).toString();
     const ChangelogView = changelogChunk.mod?.ChangelogView;
     const KbdDialog = kbdChunk.mod?.KbdDialog;
     const changelogHref = officeUrl(office, null, 'changelog').toString();
@@ -345,6 +356,8 @@ export default function App() {
                 <Header
                     office={office}
                     shareUrl={shareUrl}
+                    brief={brief}
+                    issuedAt={ready && Number.isFinite(state.issuedAt?.getTime()) ? state.issuedAt.toISOString() : null}
                     onOfficeChange={changeOffice}
                     onShowKbd={() => setKbdOpen(true)}
                     onKbdIntent={prefetchKbdDialog}
@@ -408,6 +421,7 @@ export default function App() {
                             <ChangelogFrame office={office} onBack={() => leaveChangelog(null)}>
                                 {ChangelogView ? (
                                     <ChangelogView
+                                        lastVisitId={lastVisitId}
                                         office={office}
                                         announce={announce}
                                         onOpenEdition={(id) => leaveChangelog(id)}
@@ -485,9 +499,8 @@ export default function App() {
                                 takeawayFromMessages={takeawayFromMessages}
                                 forecaster={state.forecaster}
                                 issued={issued}
-                                fullText={state.fullText}
-                                conditions={conditions}
-                                conditionsExpected={!state.archived && !state.offline}
+                                brief={brief}
+                                lastVisitId={lastVisitId}
                                 changelog={changelog}
                                 changelogPending={changelogPending && !viewingHistorical}
                                 editions={editions}
@@ -500,7 +513,7 @@ export default function App() {
                                 alertRow={alertRow}
                                 onJumpToAlerts={() => jumpTo(ALERTS_KEY)}
                             />
-                            <Explainer />
+
                             <SectionNav sections={navSections} activeKey={activeKey} onJump={jumpTo} />
                             <div className="mt-2">
                                 {alertsFirst && (
@@ -530,6 +543,8 @@ export default function App() {
                                     />
                                 )}
                             </div>
+                            {!viewingHistorical && <Almanac office={office} conditions={conditions} conditionsExpected={!state.offline} />}
+                            <Explainer />
                         </ErrorBoundary>
                     )}
                 </main>

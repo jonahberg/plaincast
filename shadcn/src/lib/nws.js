@@ -198,13 +198,20 @@ export async function fetchConditions(office) {
 
 // `id` pins the sentence to one issuance (the same ?id= the changelog ledger
 // uses); without it, the endpoint describes the office's latest issuance.
+// A missing comparison or failed model call is not a quiet forecast.
+export function verifiedChange(data) {
+    if (!data || data.transient) return null;
+    if (typeof data.changelog === 'string' && data.changelog.trim()) return data;
+    return data.changelog === null && Date.parse(data.since) < Date.parse(data.updated) ? data : null;
+}
+
 export async function fetchChangelog(office, id = null) {
     try {
         const pin = id ? `&id=${encodeURIComponent(id)}` : '';
         const res = await fetch(`/api/changelog?office=${office}${pin}`);
         if (!res.ok) return null;
         const data = await res.json();
-        return data && data.changelog ? data : null;
+        return verifiedChange(data);
     } catch (e) {
         return null;
     }

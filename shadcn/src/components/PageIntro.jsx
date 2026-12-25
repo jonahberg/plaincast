@@ -1,11 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Rss } from 'lucide-react';
+import { AlertTriangle, ArrowRight } from 'lucide-react';
 
 import { OFFICE_COORDS, OFFICE_NAMES, OFFICE_TIMEZONES } from '@data/offices.js';
-import { confidenceScore, confidenceWord } from '@data/timeline.js';
 import { alertLinkName } from '@/lib/alert-status';
 import { OFFICES_WITHOUT_NORMAL, moonPhase, sunTimes } from '@/lib/almanac';
-import { officeFeedHref } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,18 +14,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { readingOrNull, timeAgo } from '@/lib/format';
-
-// Confidence is a word, with a small neutral dot whose fill steps through
-// foreground opacities — never a meter, never the destructive red (a low
-// score is the forecaster being candid, not an error).
-const CONF_DOT = {
-    High: 'bg-foreground',
-    Moderate: 'bg-foreground/60',
-    Mixed: 'bg-foreground/30',
-    Low: 'bg-transparent',
-};
 
 // Phone almanac grids (static strings so Tailwind can see them): column
 // count, hairlines between columns, a rule above every row after the first.
@@ -42,7 +29,7 @@ const LAST_SPAN = { 1: '', 2: 'max-sm:col-span-2', 3: 'max-sm:col-span-3' };
 function sinceText(iso, tz) {
     if (!iso) return 'the last update';
     try {
-        const t = new Date(iso).toLocaleString('en-US', { hour: 'numeric', timeZone: tz });
+        const t = new Date(iso).toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz });
         return `the ${t} update`;
     } catch (e) {
         return 'the last update';
@@ -60,7 +47,7 @@ function sinceText(iso, tz) {
 // (an empty cell never shows a dash) and the rest close up; the strip keeps
 // its height, since 4 to 6 cells are two rows on phones and one from sm.
 // An office with no normal high at all never reserves that cell.
-function Almanac({ office, conditions, conditionsExpected }) {
+export function Almanac({ office, conditions, conditionsExpected }) {
     const tz = OFFICE_TIMEZONES[office];
     const cells = useMemo(() => {
         const out = [];
@@ -226,13 +213,11 @@ function IssuedAt({ at, ago }) {
 }
 
 export function PageIntro({
-    office, takeawayHTML, takeawayFromMessages, forecaster, issued, fullText, conditions,
-    conditionsExpected = false, changelog, changelogPending = false, editions, currentEditionId, onSelectEdition, viewingHistorical,
+    office, takeawayHTML, takeawayFromMessages, forecaster, issued, brief, lastVisitId,
+    changelog, changelogPending = false, editions, currentEditionId, onSelectEdition, viewingHistorical,
     changelogHref, onOpenChangelog, onChangelogIntent, alertRow, onJumpToAlerts,
 }) {
     const tz = OFFICE_TIMEZONES[office];
-    const score = confidenceScore(fullText);
-    const label = confidenceWord(score);
     const takeawayIsList = takeawayHTML.includes('class="takeaway-list"');
     const since = changelog && !viewingHistorical ? changelog : null;
     // The sentence is on its way: hold its place (a few skeleton lines in the
@@ -243,29 +228,6 @@ export function PageIntro({
     const meta = [];
     if (issued) meta.push(<IssuedAt key="issued" at={issued.at} ago={issued.ago} />);
     if (forecaster) meta.push(<span key="forecaster">Forecaster: {forecaster}</span>);
-    if (label) {
-        meta.push(
-            <Tooltip key="confidence">
-                <TooltipTrigger asChild>
-                    <span
-                        role="img"
-                        tabIndex={0}
-                        aria-label={`Forecaster confidence: ${label}`}
-                        className="inline-flex cursor-default items-center gap-1.5 rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    >
-                        <span
-                            aria-hidden="true"
-                            className={cn('size-2 shrink-0 rounded-full border border-foreground/70', CONF_DOT[label])}
-                        />
-                        Confidence: {label.toLowerCase()}
-                    </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                    Read from the forecaster's own confidence language — score {score}%
-                </TooltipContent>
-            </Tooltip>
-        );
-    }
     // Second row: the edition picker, then the alert status. In place from
     // the first frame (the boot edition stands in for the list), so neither
     // half's arrival moves the other.
@@ -311,47 +273,25 @@ export function PageIntro({
                 onFocus={onChangelogIntent}
                 className="tap-target font-medium text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-brand"
             >
-                See every revision
-            </a>
-            <a
-                href={officeFeedHref(office)}
-                className="tap-target inline-flex items-center gap-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                type="application/rss+xml"
-            >
-                <Rss className="size-3" aria-hidden="true" />
-                RSS feed for {OFFICE_NAMES[office]}
+                {lastVisitId ? 'Changes since your last visit' : 'Forecast history'}
+                <ArrowRight className="ml-1 inline size-3.5" aria-hidden="true" />
             </a>
         </p>
     );
 
     return (
         <section className="pb-2">
-            {/* Wraps only at the separator (each half is unbreakable), and
-                the separator stays at the end of the first line. */}
-            <p className="text-xs leading-5 font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                {/* Phones: just the kind of document (one line); the office
-                    is the h1 right below. */}
-                <span className="whitespace-nowrap">Area Forecast Discussion<span className="hidden sm:inline"> ·</span></span>{' '}
-                <span className="hidden whitespace-nowrap sm:inline">NWS {OFFICE_NAMES[office]} ({office})</span>
-                {viewingHistorical && (
-                    <Badge variant="outline" className="ml-2 align-[1px] normal-case tracking-normal">Archived edition</Badge>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5 font-semibold uppercase tracking-[0.085em] text-muted-foreground">
+                <span className="hidden min-[375px]:inline">National Weather Service</span>
+                <span className="min-[375px]:hidden">NWS</span>
+                {brief?.headline && (
+                    <span className="text-foreground"><span aria-hidden="true" className="mr-2 text-muted-foreground">/</span>{OFFICE_NAMES[office]}</span>
                 )}
+                {viewingHistorical && <Badge variant="outline" className="normal-case tracking-normal">Archived edition</Badge>}
             </p>
-            <h1 className="mt-3 font-serif text-[2rem] leading-[1.1] font-semibold tracking-[-0.02em] text-balance sm:text-[2.5rem]">
-                {OFFICE_NAMES[office]} <span className="font-normal text-muted-foreground">({office})</span>
+            <h1 className="mt-2 font-serif text-[2rem] leading-[1.1] font-semibold tracking-[-0.025em] text-balance sm:text-[2.625rem]">
+                {brief?.headline || OFFICE_NAMES[office]}
             </h1>
-
-            {takeawayHTML && (
-                <div className="mt-6">
-                    <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                        {takeawayFromMessages ? 'Key messages' : 'Key takeaway'}
-                    </p>
-                    <div
-                        className={cn('takeaway-lede mt-2', takeawayIsList && 'is-list')}
-                        dangerouslySetInnerHTML={{ __html: takeawayHTML }}
-                    />
-                </div>
-            )}
 
             {meta.length > 0 && (
                 // Row 1. Every item carries its `·` in the 1rem gap to its
@@ -359,7 +299,7 @@ export function PageIntro({
                 // frame, so whichever item starts a line has its separator
                 // clipped — no stray dot at a line start, at any width. (The
                 // frame's 4px inset keeps focus rings visible.)
-                <div className="-mx-1 mt-5 overflow-hidden px-1 py-1">
+                <div className="-mx-1 mt-2 overflow-hidden px-1 py-1">
                     <div className="-ml-4 flex flex-wrap items-center gap-y-1 text-[13px] leading-5 text-muted-foreground">
                         {meta.map(item => (
                             <div key={item.key} className="relative flex items-center pl-4">
@@ -383,11 +323,33 @@ export function PageIntro({
                 {status}
             </div>
 
+            {brief ? (
+                <>
+                    {brief.summary && <p className="takeaway-lede mt-5">{brief.summary}</p>}
+                    {brief.watch && (
+                        <div className="mt-5 max-w-[65ch]">
+                            <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">What forecasters are watching</h2>
+                            <p className="mt-1.5 font-serif text-[1.125rem] leading-[1.5] text-pretty">{brief.watch}</p>
+                        </div>
+                    )}
+                </>
+            ) : takeawayHTML && (
+                <div className="mt-5">
+                    <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                        {takeawayFromMessages ? 'Key messages' : 'Key takeaway'}
+                    </p>
+                    <div
+                        className={cn('takeaway-lede mt-2', takeawayIsList && 'is-list')}
+                        dangerouslySetInnerHTML={{ __html: takeawayHTML }}
+                    />
+                </div>
+            )}
+
             {since ? (
                 <div className="mt-6 border-l-2 border-brand pl-4">
                     <p className="max-w-[65ch] font-serif text-[1.0625rem] leading-[1.6] text-pretty">
-                        <span className="font-semibold">Since {sinceText(since.since, tz)}:</span>{' '}
-                        {since.changelog}
+                        <span className="mb-1 block font-sans text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Since {sinceText(since.since, tz)}</span>{' '}
+                        {since.changelog || 'No material change to the forecast.'}
                     </p>
                     {links}
                 </div>
@@ -404,7 +366,10 @@ export function PageIntro({
                 </div>
             ) : links}
 
-            <Almanac office={office} conditions={conditions} conditionsExpected={conditionsExpected} />
+            <p className="mt-6 text-[13px] leading-5 text-muted-foreground">
+                AI summaries by Claude.{' '}
+                <a className="tap-target whitespace-nowrap text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-brand" href="/about">How it works</a>
+            </p>
         </section>
     );
 }

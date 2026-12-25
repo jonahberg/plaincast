@@ -44,7 +44,7 @@ export const PAGES = {
                 'The latest discussion is fetched live from the National Weather Service API for any of the 123 forecast offices that write one. Nothing is scraped, and no key is required — it is public data.',
                 'Each section is summarized by Anthropic\'s Claude Haiku into readable prose. The model summarizes; it never forecasts, and it is never asked to add information the forecaster did not write. Tables of numbers and sections only a sentence or two long are already plain, so they are shown as the forecaster wrote them, shorthand expanded.',
                 'The original text is annotated in parallel: 230+ meteorological terms carry hover definitions, 109 abbreviation patterns are expanded, and Zulu times are converted to the office\'s local clock.',
-                'A confidence reading is derived from the forecaster\'s own hedging language — "high confidence" and "models diverge" are counted, not guessed at.',
+                'The opening brief highlights regional differences and, when the forecast supports it, what remains uncertain. If a summary is unavailable, Plaincast selects sentences from the discussion and expands abbreviations. Forecast history lets you follow a topic through recent editions.',
                 'Every page is readable without JavaScript: the server renders the edition first, and the interactive one loads over it. Where that server-rendered edition includes an AI summary, it is labelled as written by Claude and followed by the National Weather Service\'s text; otherwise you read the NWS text alone, with its shorthand expanded.',
             ] },
 
@@ -159,6 +159,8 @@ export const PAGES = {
             { p: 'These are stored locally by your browser and are never transmitted to Plaincast or anyone else. Clearing your site data removes all of them.' },
             { dl: [
                 ['theme', 'Light or dark, if you have used the toggle.'],
+                ['plaincast-read', 'The last edition ID and issue time read for each office, to show changes since your last visit.'],
+                ['plaincast-last-edition', 'A copy of the last discussion for up to six offices, for offline reading.'],
                 ['plaincast-office', 'The last forecast office you read, so the site opens there next time.'],
                 ['plaincast-visits', 'A count of visits, used only to decide when to offer the "add to home screen" prompt.'],
                 ['plaincast-install-dismissed', 'A flag set when you dismiss that prompt, so it is not offered again.'],
