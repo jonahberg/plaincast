@@ -20,6 +20,7 @@
 import { OFFICE_NAMES, SECTION_NAMES } from '../docs/js/offices.js';
 import { regexTranslate } from './_afd-sections.js';
 import { aiMarkdownParagraphs } from './_ai-text.js';
+import { isoInstant, nwsProductUrl } from './_edition-source.js';
 
 const FOOTER_LINKS = '[Home](https://plaincast.live/) · '
     + '[The National Desk](https://plaincast.live/national/) · '
@@ -44,16 +45,13 @@ function safeHeading(key) {
 }
 
 // The preamble line, per response: whether THIS body carries AI text.
-export const PREAMBLE_NO_AI = 'This is the National Weather Service\'s own discussion with its shorthand expanded — '
-    + 'no AI summary, no editing. Discussions are reissued 3 to 4 times a day.';
-export const PREAMBLE_AI = 'This response includes AI-generated text: each section opens with a plain-English summary '
-    + 'written by Claude, an AI model, from the National Weather Service\'s text, followed by that text itself '
-    + '(the original, with its shorthand expanded); a section only a sentence or two long is already plain and '
-    + 'has no summary. The original is authoritative. Discussions are reissued 3 to 4 times a day.';
-export const HOME_NO_AI = 'This edition is the National Weather Service\'s own text with its shorthand expanded; '
-    + 'no AI summary is included in this response.';
+export const PREAMBLE_NO_AI = 'Selected National Weather Service passages follow with shorthand expanded. '
+    + 'This edition includes no AI summary.';
+export const PREAMBLE_AI = 'Each AI summary is written by Claude from the National Weather Service discussion. '
+    + 'Selected NWS passages follow with shorthand expanded. Short sections may appear without a summary.';
+export const HOME_NO_AI = PREAMBLE_NO_AI;
 export const AI_LABEL_MD = '**AI summary** (written by Claude from the National Weather Service text below):';
-export const NWS_LABEL_MD = '**Original National Weather Service text** (shorthand expanded):';
+export const NWS_LABEL_MD = '**Selected National Weather Service text** (shorthand expanded):';
 
 // One section's body lines: the NWS paragraphs, or (with `s.ai`) the
 // labelled AI summary, then the labelled original.
@@ -72,19 +70,18 @@ function sectionLines(s) {
     return lines;
 }
 
-// "issued <date>", with the ISO instant after it when asked (AI switch on).
+// Pair the local time with an absolute instant in either rendering mode.
 function issuedText(issued, issuedIso) {
     if (!issued) return '';
-    const iso = typeof issuedIso === 'string' && Number.isFinite(Date.parse(issuedIso)) ? issuedIso : null;
+    const iso = isoInstant(issuedIso);
     return iso ? `${issued} (${iso})` : issued;
 }
 
 // One decoded AFD, as Markdown. `sections` is the already-picked,
 // already-paragraphed shape the SSR HTML uses: [{ key, name?, paras: [string],
 // ai? }] (`name`: the heading, distinct within the product).
-// `aiIncluded` and `issuedIso` are passed only with PLAINCAST_AI_FOR_AGENTS=1.
 export function renderEditionMarkdown({
-    code, city, sections, issued, changelogNote, canonical, moreHref, aiIncluded = false, issuedIso = null,
+    code, city, sections, issued, changelogNote, canonical, moreHref, aiIncluded = false, issuedIso = null, productId = null,
 }) {
     const lines = [];
     lines.push(`# ${city} (${code}) — the NWS forecast in plain English`);
@@ -92,7 +89,10 @@ export function renderEditionMarkdown({
     lines.push(`> Area Forecast Discussion · National Weather Service ${city} (${code})`
         + `${issued ? ` · issued ${issuedText(issued, issuedIso)}` : ''}.`);
     lines.push('');
-    lines.push(aiIncluded ? PREAMBLE_AI : PREAMBLE_NO_AI);
+    const source = nwsProductUrl(productId);
+    if (source) lines.push(`[Full NWS discussion (JSON)](${source})`, '');
+    lines.push(sections.length ? (aiIncluded ? PREAMBLE_AI : PREAMBLE_NO_AI)
+        : 'The latest discussion is temporarily unavailable. Check the National Weather Service for the current forecast.');
     if (changelogNote) {
         lines.push('');
         lines.push(changelogNote);
@@ -109,7 +109,7 @@ export function renderEditionMarkdown({
     lines.push('---');
     lines.push('');
     if (moreHref) {
-        lines.push(`Full edition, with the AI plain-English summary beside the annotated original: [${moreHref}](${moreHref})`);
+        lines.push(`[Open the interactive ${city} edition](${moreHref})`);
         lines.push('');
     }
     lines.push(`Source: [National Weather Service](https://www.weather.gov) ${city} (${code}). `
@@ -126,26 +126,20 @@ export function renderEditionMarkdown({
 // The homepage's Markdown: what Plaincast is, then today's edition. An agent
 // that lands on `/` with no other context should be able to answer "what is
 // this site, and should I use it" from this alone.
-// `aiIncluded` and `issuedIso` as for renderEditionMarkdown (AI switch only).
-// (`aiIncluded` undefined, the switch off: no statement either way, as before.)
-export function renderHomeMarkdown({ code, city, sections, issued, edition, aiIncluded, issuedIso = null }) {
+export function renderHomeMarkdown({
+    code, city, sections, issued, edition, aiIncluded = false, issuedIso = null, productId = null,
+}) {
     const lines = [];
-    lines.push('# Plaincast — what the forecast actually says');
+    lines.push('# Plaincast — NWS Area Forecast Discussions in plain English');
     lines.push('');
-    lines.push('> The National Weather Service\'s Area Forecast Discussion — the real forecast, '
-        + 'written 3 to 4 times a day by the meteorologist on shift — translated into plain English.');
-    lines.push('');
-    lines.push('An Area Forecast Discussion is where a forecaster explains their reasoning: which models '
-        + 'disagree, what they are watching, how confident they are, and what would have to change for the '
-        + 'forecast to bust. It is the most informative weather product the government publishes and the '
-        + 'least readable, because it is written in dense shorthand for other meteorologists. Plaincast '
-        + 'decodes it, and shows the plain-English summary beside the annotated original so the '
-        + 'forecaster\'s own words are always one glance away.');
+    lines.push('Plaincast explains National Weather Service (NWS) Area Forecast Discussions in plain English. '
+        + 'In each discussion, meteorologists explain their regional forecast, where models disagree and what could change. '
+        + 'Plaincast expands weather shorthand and offers AI summaries that readers can check against the original.');
     lines.push('');
     lines.push('## How to use it');
     lines.push('');
-    lines.push(`- Any of ${Object.keys(OFFICE_NAMES).length} forecast offices: \`https://plaincast.live/o/<CODE>/\` — a three-letter NWS office code, e.g. [/o/OKX/](https://plaincast.live/o/OKX/) for New York. Every code is listed in [/llms.txt](https://plaincast.live/llms.txt).`);
-    lines.push('- What changed since the previous discussion: `https://plaincast.live/o/<CODE>/?view=changelog`');
+    lines.push(`- Any of ${Object.keys(OFFICE_NAMES).length} forecast offices: \`https://plaincast.live/o/<CODE>/\` — a three-letter NWS office code, e.g. [/o/OKX/](https://plaincast.live/o/OKX/) for New York. Browse the [office directory](https://plaincast.live/o/) or see [/llms.txt](https://plaincast.live/llms.txt).`);
+    lines.push('- What changed since the previous discussion (interactive view, requires JavaScript): `https://plaincast.live/o/<CODE>/?view=changelog`');
     lines.push('- Where the weather is today, nationally: [The National Desk](https://plaincast.live/national/)');
     lines.push('- RSS per office: `https://plaincast.live/api/feed?office=<CODE>`');
     lines.push('- Every page on this site serves this Markdown representation to `Accept: text/markdown`.');
@@ -157,17 +151,14 @@ export function renderHomeMarkdown({ code, city, sections, issued, edition, aiIn
         lines.push('');
         lines.push('---');
         lines.push('');
-        lines.push(`## Today's edition — ${city} (${code})`);
+        lines.push(`## ${issued ? "Today's edition" : 'Regional discussion'} — ${city} (${code})`);
         lines.push('');
-        lines.push(`> ${issued ? `Issued ${issuedText(issued, issuedIso)}. ` : ''}This is the edition the site opens to by default; `
-            + `it is not a national summary. Read another office at \`https://plaincast.live/o/<CODE>/\`.`);
-        if (aiIncluded === true) {
-            lines.push('');
-            lines.push(PREAMBLE_AI);
-        } else if (aiIncluded === false) {
-            lines.push('');
-            lines.push(HOME_NO_AI);
-        }
+        lines.push(`> ${issued ? `Issued ${issuedText(issued, issuedIso)}. ` : ''}This regional discussion is the default for new readers. `
+            + `Read another office at \`https://plaincast.live/o/<CODE>/\`.`);
+        lines.push('');
+        const source = nwsProductUrl(productId);
+        if (source) lines.push(`[Full NWS discussion (JSON)](${source})`, '');
+        lines.push(aiIncluded ? PREAMBLE_AI : HOME_NO_AI);
         for (const s of sections) {
             lines.push('');
             lines.push(`### ${safeHeading(s.name || s.key)}`);
@@ -175,7 +166,7 @@ export function renderHomeMarkdown({ code, city, sections, issued, edition, aiIn
             lines.push(...sectionLines(aiIncluded === true ? s : { ...s, ai: null }));
         }
         lines.push('');
-        lines.push(`Full ${city} edition: [https://plaincast.live/o/${code}/](https://plaincast.live/o/${code}/)`);
+        lines.push(`[Open the interactive ${city} edition](https://plaincast.live/o/${code}/)`);
     }
 
     lines.push('');

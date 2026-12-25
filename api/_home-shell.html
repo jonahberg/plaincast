@@ -12,11 +12,11 @@
          together with scripts/build-offices.mjs, then regenerate
          (bun scripts/build-offices.mjs). The structured data below is the
          HOMEPAGE's: the office pages drop every block and carry their own
-         WebPage (scripts/build-offices.mjs officeJsonLd). The OFFICE_COUNT
-         placeholders in it are filled from the office roster by
-         scripts/app-shell.mjs, so the number cannot go stale. -->
-    <title>Plaincast - What the forecast actually says</title>
-    <meta name="description" content="NWS meteorologists write the real forecasts 3-4x daily, but in dense shorthand. Plaincast uses AI to translate them into plain English anyone can read.">
+         WebPage (scripts/build-offices.mjs officeJsonLd). Homepage schema is generated
+         by scripts/app-shell.mjs with the current office count. -->
+    <title>Plaincast | NWS Area Forecast Discussions in Plain English</title>
+    <meta name="description" content="Read what National Weather Service forecasters expect for your region, why the forecast changed and where they see uncertainty. Compare the original discussion.">
+    <meta name="google-site-verification" content="IdNCtGpFPAc0ZPT6T41Z-KgfP-AzHr7qfAn-7asX96Y">
     <meta name="theme-color" content="#ffffff">
     <meta name="author" content="Jonah Berg">
     <link rel="canonical" href="https://plaincast.live">
@@ -41,8 +41,8 @@
     <meta property="og:type" content="website">
     <meta property="og:locale" content="en_US">
     <meta property="og:url" content="https://plaincast.live">
-    <meta property="og:title" content="Plaincast - What the forecast actually says">
-    <meta property="og:description" content="NWS meteorologists write the real forecasts 3-4x daily, but in dense shorthand. Plaincast uses AI to translate them into plain English anyone can read.">
+    <meta property="og:title" content="Plaincast | NWS Area Forecast Discussions in Plain English">
+    <meta property="og:description" content="Read what National Weather Service forecasters expect for your region, why the forecast changed and where they see uncertainty. Compare the original discussion.">
     <meta property="og:site_name" content="Plaincast">
     <meta property="og:image" content="https://plaincast.live/og-image.png">
     <meta property="og:image:width" content="1200">
@@ -51,25 +51,50 @@
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Plaincast - What the forecast actually says">
-    <meta name="twitter:description" content="NWS meteorologists write the real forecasts 3-4x daily, but in dense shorthand. Plaincast uses AI to translate them into plain English anyone can read.">
+    <meta name="twitter:title" content="Plaincast | NWS Area Forecast Discussions in Plain English">
+    <meta name="twitter:description" content="Read what National Weather Service forecasters expect for your region, why the forecast changed and where they see uncertainty. Compare the original discussion.">
     <meta name="twitter:image" content="https://plaincast.live/og-image.png">
     <meta name="twitter:image:alt" content="The NWS forecast, decoded into plain English">
 
-    <!-- Structured Data -->
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
         "@type": "WebPage",
         "@id": "https://plaincast.live/",
         "url": "https://plaincast.live/",
-        "name": "Plaincast - What the forecast actually says",
-        "description": "NWS meteorologists write the real forecasts 3-4x daily, but in dense shorthand. Plaincast uses AI to translate them into plain English anyone can read.",
+        "name": "Plaincast | NWS Area Forecast Discussions in Plain English",
+        "description": "Read what National Weather Service forecasters expect for your region, why the forecast changed and where they see uncertainty. Compare the original discussion.",
         "inLanguage": "en-US",
         "isPartOf": {
             "@type": "WebSite",
             "name": "Plaincast",
-            "url": "https://plaincast.live"
+            "url": "https://plaincast.live/",
+            "inLanguage": "en-US"
+        },
+        "publisher": {
+            "@type": "Person",
+            "name": "Jonah Berg",
+            "url": "https://jonahberg.com"
+        },
+        "isBasedOn": {
+            "@type": "WebSite",
+            "name": "National Weather Service",
+            "url": "https://www.weather.gov/"
+        },
+        "significantLink": "https://plaincast.live/o/"
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Plaincast",
+        "url": "https://plaincast.live/",
+        "inLanguage": "en-US",
+        "publisher": {
+            "@type": "Person",
+            "name": "Jonah Berg",
+            "url": "https://jonahberg.com"
         }
     }
     </script>
@@ -78,92 +103,29 @@
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": "Plaincast",
-        "url": "https://plaincast.live",
-        "description": "NWS Area Forecast Discussions decoded into plain English with original NWS text, 230+ term glossary, a regional outlook, edition history and per-edition diffs.",
+        "url": "https://plaincast.live/",
+        "description": "An independent reader for National Weather Service Area Forecast Discussions, with plain-English summaries and the original text.",
         "applicationCategory": "WeatherApplication",
         "operatingSystem": "Any",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "author": { "@type": "Person", "name": "Jonah Berg", "url": "https://jonahberg.com" },
-        "sourceOrganization": { "@type": "GovernmentOrganization", "name": "National Weather Service", "url": "https://www.weather.gov" },
+        "author": {
+            "@type": "Person",
+            "name": "Jonah Berg",
+            "url": "https://jonahberg.com"
+        },
+        "isAccessibleForFree": true,
+        "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+        },
         "featureList": [
-            "AI-powered plain English summaries via Claude",
-            "Side-by-side translation with annotated original",
-            "230+ term meteorological jargon glossary",
-            "Weather outlook with context on uncertainty",
-            "Edition history with per-section diffs",
-            "Active weather alerts with plain-English leads",
+            "Plain-English summaries with the original forecast discussion",
+            "Definitions of weather terms",
+            "Forecast history and changes between editions",
             "123 NWS forecast offices"
         ],
-        "sameAs": ["https://github.com/jonahberg/plaincast"]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "mainEntity": [
-            {
-                "@type": "Question",
-                "name": "What is an Area Forecast Discussion (AFD)?",
-                "acceptedAnswer": {
-                    "@type": "Answer",
-                    "text": "An Area Forecast Discussion is a detailed narrative forecast written 3-4 times daily by National Weather Service meteorologists. Unlike weather apps that show icons and numbers, AFDs explain the reasoning behind the forecast - why models disagree, what forecasters are watching, and where uncertainty exists."
-                }
-            },
-            {
-                "@type": "Question",
-                "name": "How does Plaincast translate NWS forecasts?",
-                "acceptedAnswer": {
-                    "@type": "Answer",
-                    "text": "Plaincast uses Anthropic's Claude AI to summarize each forecast section into natural, readable prose. It also annotates the original text with a 230+ term jargon glossary, converts Zulu (UTC) times to local time zones, and highlights key information for quick scanning."
-                }
-            },
-            {
-                "@type": "Question",
-                "name": "Which NWS offices does Plaincast support?",
-                "acceptedAnswer": {
-                    "@type": "Answer",
-                    "text": "Plaincast supports 123 NWS forecast offices across all US regions including Los Angeles (LOX), New York (OKX), Chicago (LOT), Houston (HGX), Phoenix (PSR), San Francisco (MTR), Miami (MFL), Seattle (SEW), Denver (BOU), and many more."
-                }
-            },
-            {
-                "@type": "Question",
-                "name": "Is Plaincast free?",
-                "acceptedAnswer": {
-                    "@type": "Answer",
-                    "text": "Yes, Plaincast is completely free and open source. It uses the NWS public API for forecast data and Anthropic's Claude for AI summaries. No account or API key required."
-                }
-            }
-        ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "HowTo",
-        "name": "How to Read an NWS Area Forecast Discussion",
-        "description": "Learn how to read and understand the detailed weather forecasts written by National Weather Service meteorologists using Plaincast's AI translation.",
-        "step": [
-            {
-                "@type": "HowToStep",
-                "name": "Select your NWS office",
-                "text": "Choose your local NWS forecast office from the picker. Plaincast supports 123 offices across the United States, or can find your nearest one from your location."
-            },
-            {
-                "@type": "HowToStep",
-                "name": "Read the AI summary",
-                "text": "Each forecast section opens on a plain English summary translated by Claude AI. Key details like temperatures, wind speeds, and dates are highlighted in bold."
-            },
-            {
-                "@type": "HowToStep",
-                "name": "Check the original with annotations",
-                "text": "Switch to the Original tab to see the forecaster's own text with 230+ meteorological jargon terms highlighted. Hover or tap any highlighted term to see its definition."
-            },
-            {
-                "@type": "HowToStep",
-                "name": "Read the forecast and see what changed",
-                "text": "Start with the outlook. Open Forecast history to follow changes across editions, or choose Original to check the forecaster's wording."
-            }
+        "sameAs": [
+            "https://github.com/jonahberg/plaincast"
         ]
     }
     </script>
@@ -190,14 +152,14 @@
         <main class="mx-auto w-full max-w-reading px-4 py-10 sm:px-6">
             <h1 class="sr-only">Plaincast — the National Weather Service forecast, decoded into plain English</h1>
             <p class="font-serif text-[2rem] leading-[1.1] font-semibold tracking-[-0.02em] sm:text-[2.5rem]">Plaincast</p>
-            <p class="mt-4 max-w-[34em] font-serif text-[1.1875rem] leading-[1.45] text-pretty sm:text-[1.375rem]">What the forecast actually says — NWS Area Forecast Discussions, decoded into plain English.</p>
+            <p class="mt-4 max-w-[34em] font-serif text-[1.1875rem] leading-[1.45] text-pretty sm:text-[1.375rem]">An Area Forecast Discussion explains what National Weather Service forecasters expect across a region, why the forecast changed and where they see uncertainty. Plaincast puts that reasoning in plain English.</p>
 
             <div id="sections-ssr">
                 <div class="loading" id="loading">Setting the type…</div>
             </div>
 
             <nav class="mt-12 border-t pt-8" aria-label="All Plaincast forecast offices">
-                <h2 class="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">The forecast, office by office</h2>
+                <h2 class="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground"><a href="/o/">All forecast offices by region</a></h2>
                 <p class="mt-3 text-sm"><a href="/national/">The National Desk — where the weather is today →</a></p>
                 <ul class="office-index-list mt-4 list-none columns-2 gap-6 text-sm leading-6 sm:columns-3">
                 <li><a href="/o/ALY/">Albany (ALY)</a></li>

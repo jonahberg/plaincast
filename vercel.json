@@ -37,6 +37,8 @@
     { "source": "/api", "destination": "/api/api-not-found" },
     { "source": "/api/", "destination": "/api/api-not-found" },
     { "source": "/api/:path*", "destination": "/api/api-not-found" },
+    { "source": "/o", "destination": "/api/page?slug=o/" },
+    { "source": "/o/", "destination": "/api/page?slug=o/" },
     { "source": "/o/:code", "destination": "/api/office-page?code=:code" },
     { "source": "/o/:code/", "destination": "/api/office-page?code=:code" },
     { "source": "/national", "destination": "/api/national-desk" },

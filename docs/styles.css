@@ -1,6 +1,6 @@
 /* Plaincast: shared stylesheet for the server-rendered pages that are not
    the React app: /national/ (api/_national-shell.html), /about, /contact,
-   /privacy, /developers (api/_page-shell.html) and the 404 (api/not-found.js).
+   /privacy, /developers, /o/ (api/_page-shell.html) and the 404 (api/not-found.js).
 
    The named theme colours match shadcn/src/index.css. Plain CSS keeps the
    server pages usable without JavaScript or the app's Tailwind build. The
@@ -272,6 +272,68 @@ code, pre { font-family: var(--font-mono); }
     .page-prose .page-defs dd { margin-bottom: 0.5rem; }
 }
 .page-prose .ssr-note { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.25rem; color: var(--muted-foreground); }
+
+/* Office directory. Native fragment links work with scripts off. Keep the
+   region list alongside the offices when there is room for both. */
+#page[data-page="o/"] { max-width: 71rem; }
+.office-directory {
+    display: grid; gap: 2rem; align-items: start;
+    font: 1rem/1.4 var(--font-sans); text-wrap: wrap;
+}
+.office-directory ul {
+    display: grid; column-gap: 2rem;
+    list-style: none; margin-top: .625rem;
+}
+.office-directory nav ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
+.office-directory nav h2 {
+    font-size: .875rem; font-weight: 600; color: var(--muted-foreground);
+}
+.office-directory li { border-bottom-width: 1px; }
+.office-directory li a, .region-heading {
+    display: flex; align-items: center; justify-content: space-between; gap: .625rem;
+}
+.office-directory li a {
+    min-height: 2.875rem; height: 100%; padding-block: .5rem;
+    font-weight: 500; text-decoration: none;
+}
+.office-directory li a:is(:hover, :focus-visible) {
+    text-decoration: underline; text-underline-offset: .2em;
+}
+.office-directory nav a { font-size: .875rem; color: var(--foreground); }
+.office-directory nav a span {
+    color: var(--muted-foreground); font-size: .8125rem; font-variant-numeric: tabular-nums;
+}
+.office-region + .office-region { margin-top: 2.25rem; }
+.region-heading h2 {
+    font: 600 clamp(1.625rem, 3vw, 2rem)/1.14 var(--font-reading);
+    letter-spacing: -.025em; text-wrap: balance;
+}
+.region-heading a {
+    display: inline-flex; gap: .375rem; align-items: center; min-height: 2.75rem;
+    flex-shrink: 0; font-size: .875rem;
+}
+.office-region h2:target { color: var(--brand); }
+.office-region li a { color: var(--foreground); }
+.office-region li a:is(:hover, :focus-visible) { color: var(--brand); }
+.directory-code {
+    color: var(--brand); font: 600 .875rem/1.4 var(--font-mono);
+    letter-spacing: .05em; flex-shrink: 0;
+}
+@media (max-width: 22rem) {
+    .office-directory nav a span { display: none; }
+}
+@media (min-width: 40rem) {
+    .office-region ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 56rem) {
+    .office-directory { grid-template-columns: 14rem minmax(0, 1fr); gap: clamp(2.5rem, 5vw, 4rem); }
+    .office-directory nav ul { grid-template-columns: 1fr; }
+    .office-directory nav h2 { line-height: 2.25rem; }
+}
+@media (min-width: 56rem) and (min-height: 41rem) {
+    .office-directory nav { position: sticky; top: 5.5rem; }
+    .region-heading a { display: none; }
+}
 
 /* ── National Desk ──────────────────────────────────────────────────── */
 .loading { font-size: 0.875rem; color: var(--muted-foreground); }

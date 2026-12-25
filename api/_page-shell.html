@@ -45,8 +45,7 @@
     <meta name="twitter:image" content="https://plaincast.live/og-image.png">
     <meta name="twitter:image:alt" content="The NWS forecast, decoded into plain English">
 
-    <!-- Structured Data. Page-specific only: the homepage's WebApplication /
-         FAQPage blocks describe the office reader, not these pages. -->
+    <!-- Page-specific structured data. -->
 {{JSONLD}}
     <link rel="stylesheet" href="/styles.css">
 </head>
@@ -77,7 +76,7 @@
     </div>
 </header>
 
-<main class="container main" id="page">
+<main class="container main" id="page" data-page="{{SLUG}}">
     <!-- The heading for THIS page's content. It must sit inside <main>:
          main-content extractors strip <header> as boilerplate (CLAUDE.md
          heading rule). The sr-only tail keeps the product name in the H1
@@ -99,6 +98,7 @@
         </p>
         <nav class="footer-links" aria-label="About Plaincast">
             <a href="/national/">National Desk</a>
+            <a href="/o/">Office directory</a>
             <a href="/about">About</a>
             <a href="/developers">Developers</a>
             <a href="/contact">Contact</a>

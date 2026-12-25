@@ -2,6 +2,8 @@ import { describe, it, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { HOME_TITLE, HOME_DESCRIPTION } from '../shadcn/src/lib/seo.js';
+import { homeSchemas } from '../shadcn/src/lib/home-schemas.js';
 import { OFFICE_NAMES } from '../docs/js/offices.js';
 import { renderOfficePage, renderSitemap } from '../scripts/build-offices.mjs';
 
@@ -43,14 +45,14 @@ describe('per-office SEO pages stay in sync with the app shell (shadcn/index.htm
     it('no sitemap URL carries a <lastmod>; every URL keeps its changefreq', () => {
         const committed = readFileSync(join(DOCS, 'sitemap.xml'), 'utf8');
         const locs = [...committed.matchAll(/<loc>/g)].length;
-        expect(locs).toBe(codes.length + 6); // homepage + /national/ + 4 prose pages + every office
+        expect(locs).toBe(codes.length + 7); // homepage + /o/ + /national/ + 4 prose pages + every office
         expect(committed).not.toContain('<lastmod>');
         expect([...committed.matchAll(/<changefreq>(?:daily|monthly)<\/changefreq>/g)].length).toBe(locs);
     });
 
     it('the sitemap lists the trust-anchor pages and the developer portal', () => {
         const committed = readFileSync(join(DOCS, 'sitemap.xml'), 'utf8');
-        for (const slug of ['about', 'contact', 'developers', 'privacy']) {
+        for (const slug of ['o/', 'about', 'contact', 'developers', 'privacy']) {
             expect(committed).toContain(`<loc>https://plaincast.live/${slug}</loc>`);
         }
     });
@@ -62,7 +64,10 @@ describe('per-office SEO pages stay in sync with the app shell (shadcn/index.htm
             // rel="alternate" names THIS office's Markdown twin, not the homepage's
             expect(html).toContain(`<link rel="alternate" type="text/markdown" href="https://plaincast.live/o/${code}/">`);
             expect(html).not.toContain('<link rel="alternate" type="text/markdown" href="https://plaincast.live/">');
-            expect(html).not.toContain('<title>Plaincast - What the forecast actually says</title>');
+            expect(html).not.toContain(`<title>${HOME_TITLE}</title>`);
+            expect(html).not.toContain(HOME_DESCRIPTION);
+            expect(html).toContain(`NWS ${code} Forecast Discussion`);
+            expect(html).toContain('href="/o/"');
             // The PLACEHOLDER names (committed; docs/o/ is not deployed). The
             // deploy rewrites api/_home-shell.html's copies to the build's
             // hashed files (tests/hashed-assets.test.js).
@@ -159,7 +164,7 @@ describe('per-office structured data', () => {
 });
 
 // Structured data per page type. The site-wide blocks (WebApplication,
-// FAQPage, HowTo) describe the homepage and stay there; every page carries
+// WebSite) describe the homepage and stay there; every page carries
 // exactly one WebPage, whose @id is its own canonical URL.
 function jsonLdBlocks(html) {
     return [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
@@ -174,9 +179,9 @@ function allIds(node, out = []) {
 }
 
 describe('structured data by page type', () => {
-    it('the homepage carries WebPage, WebApplication, FAQPage and HowTo, all valid JSON, no duplicate @id', () => {
+    it('the homepage carries WebPage, WebSite and WebApplication, all valid JSON, no duplicate @id', () => {
         const blocks = jsonLdBlocks(template);
-        expect(blocks.map(b => b['@type'])).toEqual(['WebPage', 'WebApplication', 'FAQPage', 'HowTo']);
+        expect(blocks.map(b => b['@type'])).toEqual(['WebPage', 'WebSite', 'WebApplication']);
         expect(blocks[0]['@id']).toBe('https://plaincast.live/');
         const ids = allIds(blocks);
         expect(new Set(ids).size).toBe(ids.length);
@@ -198,16 +203,20 @@ describe('structured data by page type', () => {
         expect(read('LOX')).not.toContain('browserRequirements');
     });
 
-    it('the homepage office count comes from the roster, never a literal in shadcn/index.html', () => {
-        const n = codes.length;
-        const ld = JSON.stringify(jsonLdBlocks(template));
-        expect(ld).toContain(`"${n} NWS forecast offices"`);
-        expect(ld).toContain(`Plaincast supports ${n} NWS forecast offices`);
-        expect(ld).toContain(`Plaincast supports ${n} offices across the United States`);
-        expect(template).not.toContain('__OFFICE_COUNT__');
-        // The source holds the placeholder, so the count cannot go stale there.
-        const source = readFileSync(join(ROOT, 'shadcn', 'index.html'), 'utf8');
-        expect(source).not.toMatch(/\b\d+ (?:NWS forecast )?offices\b/);
-        expect(source.split('__OFFICE_COUNT__').length - 1).toBe(3);
+    it('uses the same homepage facts in HTML, structured data, and in-app navigation', () => {
+        const blocks = jsonLdBlocks(template);
+        expect(blocks).toEqual(homeSchemas(codes.length));
+        expect(blocks[0].isBasedOn.name).toBe('National Weather Service');
+        expect(blocks[2].sourceOrganization).toBeUndefined();
+        expect(blocks[2].featureList).toContain(`${codes.length} NWS forecast offices`);
+        expect(template).toContain(`<title>${HOME_TITLE}</title>`);
+        expect(template).toContain(`<meta name="description" content="${HOME_DESCRIPTION}">`);
+        expect(template).toContain('An Area Forecast Discussion explains');
+    });
+
+    it('retains the existing Google verification tag in the deployed homepage', () => {
+        const page = readFileSync(join(ROOT, 'api', '_page-shell.html'), 'utf8');
+        const tag = page.match(/<meta name="google-site-verification" content="[^"]+">/)[0];
+        expect(template.split(tag)).toHaveLength(2);
     });
 });

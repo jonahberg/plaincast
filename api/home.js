@@ -25,12 +25,12 @@
 
 import { OFFICE_NAMES, OFFICE_TIMEZONES, SECTION_NAMES } from '../docs/js/offices.js';
 import { escHtml } from '../scripts/build-offices.mjs';
-// ChST / SST where Intl prints "GMT+10" / "GMT-11" (Guam, American Samoa).
-import { formatInZone } from '../shadcn/src/lib/format.js';
+import { HOME_TITLE, HOME_DESCRIPTION, HOME_CANONICAL, HOME_MARKDOWN_HREF } from '../shadcn/src/lib/seo.js';
+import { formatIssued } from './_edition-source.js';
 import { regexTranslate } from './_afd-sections.js';
 import {
     loadTemplate, pageEdition, editionSections as fullEdition, wantsBoot,
-    aiForSections, aiSectionBody, issuedHtml, withAi, withDateModified, HOME_PAGE_ID,
+    aiForSections, aiSectionBody, editionDateline, withAi, withDateModified, HOME_PAGE_ID,
     STORE_CACHE, CACHE_TAG_HEADER,
 } from './office-page.js';
 import { buildBoot, cacheControlFor, insertBoot, SHORT_CACHE } from './_boot.js';
@@ -71,18 +71,6 @@ function titleCase(key) {
     return String(key).toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
 }
 
-function formatIssued(iso, tz) {
-    try {
-        const d = new Date(iso);
-        if (Number.isNaN(d.getTime())) return null;
-        return formatInZone(d, {
-            weekday: 'long', month: 'long', day: 'numeric',
-            hour: 'numeric', minute: '2-digit',
-            timeZone: tz, timeZoneName: 'short',
-        });
-    } catch { return null; }
-}
-
 // The decoded sections both representations render from — the office page's
 // own selection, trimmed. Sharing the selector is the point: the homepage must
 // never disagree with /o/<CODE>/ about what the current discussion says.
@@ -96,30 +84,19 @@ export function editionSections(productText) {
 // `issuanceTime` (the NWS ISO instant) becomes <time datetime> in the
 // dateline. `ai` only with PLAINCAST_AI_FOR_AGENTS=1 (see api/office-page.js
 // buildSsrHtml): absent, the output is the switch-off page.
-export function buildHomeSsr(code, city, sections, issued, { ai = null, issuanceTime = null } = {}) {
+export function buildHomeSsr(code, city, sections, issued, { ai = null, issuanceTime = null, productId = null } = {}) {
     if (sections.length === 0) throw new Error('home: no renderable sections');
     const offices = Object.keys(OFFICE_NAMES).length;
 
-    const standfirst = ai
-        ? `        <p class="ssr-standfirst">Plaincast decodes the National Weather Service's Area Forecast ` +
-          `Discussion — the real forecast, written 3 to 4 times a day by the meteorologist on shift — into ` +
-          `plain English. The discussion is where a forecaster explains their reasoning: which models ` +
-          `disagree, what they are watching, and how confident they are. Below is the current edition for ` +
-          `${escHtml(city)}: each section opens with a plain-English summary written by AI (Claude), followed ` +
-          `by the forecaster's own text with its shorthand expanded (a section only a sentence or two long has ` +
-          `no summary). Every one of the ` +
-          `<a href="/national/">${offices} forecast offices</a> has its own edition.</p>\n`
-        : `        <p class="ssr-standfirst">Plaincast decodes the National Weather Service's Area Forecast ` +
-          `Discussion — the real forecast, written 3 to 4 times a day by the meteorologist on shift — into ` +
-          `plain English. The discussion is where a forecaster explains their reasoning: which models ` +
-          `disagree, what they are watching, and how confident they are. Below is the current edition for ` +
-          `${escHtml(city)}, with its shorthand expanded. The full experience — an AI plain-English summary ` +
-          `beside the annotated original — loads with JavaScript, and every one of the ` +
-          `<a href="/national/">${offices} forecast offices</a> has its own edition.</p>\n`;
-
-    const metaLine = issued
-        ? `        <p class="ssr-meta">Area Forecast Discussion · National Weather Service ${escHtml(city)} (${escHtml(code)}) · issued ${issuedHtml(issued, issuanceTime)}.</p>\n`
-        : `        <p class="ssr-meta">Area Forecast Discussion · National Weather Service ${escHtml(city)} (${escHtml(code)}).</p>\n`;
+    const intro = ai
+        ? 'Where a translation is available, each section opens with a plain-English summary written by AI (Claude). ' +
+          'Expand the original for selected NWS passages with shorthand expanded.'
+        : 'The selected NWS passages below have their shorthand expanded.';
+    const standfirst = `        <p class="ssr-standfirst">Plaincast explains National Weather Service (NWS) Area Forecast ` +
+        `Discussions in plain English. In each discussion, local meteorologists explain their regional forecast, ` +
+        `where models disagree and what could change. This edition comes from the ${escHtml(city)} office, ` +
+        `one of <a href="/national/">${offices} forecast offices</a>. ${intro}</p>\n`;
+    const metaLine = editionDateline(code, city, issued, issuanceTime, productId);
 
     const articles = sections.map(s => {
         const name = escHtml(s.name || SECTION_NAMES[s.key] || titleCase(s.key));
@@ -133,15 +110,13 @@ export function buildHomeSsr(code, city, sections, issued, { ai = null, issuance
             `        </article>`;
     });
 
-    const note = ai
-        ? `        <p class="ssr-note">Each summary above is written by AI (Claude) from the National Weather Service ` +
-          `text that follows it. Read the whole ${escHtml(city)} discussion at <a href="/o/${escHtml(code)}/">/o/${escHtml(code)}/</a>, ` +
-          `see <a href="/o/${escHtml(code)}/?view=changelog">what changed since the last one</a>, or open ` +
-          `<a href="/national/">The National Desk</a> for where the weather is today.</p>`
-        : `        <p class="ssr-note">This is the plain-text edition, decoded without AI so it loads anywhere. ` +
-          `Read the whole ${escHtml(city)} discussion at <a href="/o/${escHtml(code)}/">/o/${escHtml(code)}/</a>, ` +
-          `see <a href="/o/${escHtml(code)}/?view=changelog">what changed since the last one</a>, or open ` +
-          `<a href="/national/">The National Desk</a> for where the weather is today.</p>`;
+    const attribution = ai
+        ? 'Each summary above is written by AI (Claude) from the National Weather Service discussion.'
+        : 'This is the plain-text edition, decoded without AI.';
+    const note = `        <p class="ssr-note">${attribution} Read the ` +
+        `<a href="/o/${escHtml(code)}/">${escHtml(city)} edition</a>, ` +
+        `see <a href="/o/${escHtml(code)}/?view=changelog">what changed</a> or open ` +
+        `<a href="/national/">The National Desk</a>.</p>`;
 
     return `\n${standfirst}${metaLine}${articles.join('\n')}\n${note}\n    `;
 }
@@ -156,10 +131,10 @@ export function minimalHtml(markdown) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Plaincast - What the forecast actually says</title>
-    <meta name="description" content="NWS meteorologists write the real forecasts 3-4x daily, but in dense shorthand. Plaincast uses AI to translate them into plain English anyone can read.">
-    <link rel="canonical" href="https://plaincast.live">
-    <link rel="alternate" type="text/markdown" href="https://plaincast.live/">
+    <title>${escHtml(HOME_TITLE)}</title>
+    <meta name="description" content="${escHtml(HOME_DESCRIPTION)}">
+    <link rel="canonical" href="${escHtml(HOME_CANONICAL)}">
+    <link rel="alternate" type="text/markdown" href="${escHtml(HOME_MARKDOWN_HREF)}">
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -221,7 +196,7 @@ export default async function handler(req, res) {
         const issued = formatIssued(product.issuanceTime, OFFICE_TIMEZONES[code] || 'America/Los_Angeles');
         const markdown = renderHomeMarkdown({
             code, city, sections, issued, edition: true,
-            ...(aiForAgents ? { aiIncluded: Boolean(ai), issuedIso: product.issuanceTime } : {}),
+            aiIncluded: Boolean(ai), issuedIso: product.issuanceTime, productId: product.id,
         });
 
         let html = null;
@@ -232,7 +207,7 @@ export default async function handler(req, res) {
             // replacer fn: `$`-sequences in forecast text must not be interpreted
             html = withDateModified(
                 baked.replace(LOADING_DIV, () => buildHomeSsr(code, city, sections, issued,
-                    { ai, issuanceTime: product.issuanceTime })),
+                    { ai, issuanceTime: product.issuanceTime, productId: product.id })),
                 HOME_PAGE_ID, product.issuanceTime);
             if (boot && extrasPending) {
                 const bootData = buildBoot({

@@ -55,7 +55,7 @@ describe('OpenAPI spec', () => {
     });
 
     it('documents the Markdown contract on the page endpoints', () => {
-        for (const p of ['/', '/o/{code}/', '/national/']) {
+        for (const p of ['/', '/o/', '/o/{code}/', '/national/']) {
             const ok = spec.paths[p].get.responses['200'].content;
             expect(Object.keys(ok)).toContain('text/markdown');
             expect(Object.keys(ok)).toContain('text/html');

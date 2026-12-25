@@ -1,4 +1,4 @@
-// Trust-anchor page content: /about, /contact, /privacy.
+// Public information pages and the forecast office directory.
 //
 // WHY THIS EXISTS: these are the pages an agent reads to decide whether a site
 // is a real thing run by a real person before it recommends it. They are also
@@ -16,18 +16,39 @@
 //
 // Files prefixed with `_` are not treated as endpoints by Vercel.
 
+import { OFFICE_NAMES } from '../docs/js/offices.js';
+import { OFFICE_GROUPS } from '../shadcn/src/lib/offices-groups.js';
+
+// Use the same regional grouping and display names as the office picker.
+const regions = OFFICE_GROUPS.map(({ label, codes }) => ({
+    label,
+    id: label.toLowerCase().replace(/[^a-z]+/g, '-'),
+    offices: codes.map(code => ({ code, city: OFFICE_NAMES[code], href: `/o/${code}/` })),
+}));
+const officeCount = Object.keys(OFFICE_NAMES).length;
+
 // A block is one of:
 //   { p: 'prose' }                      → paragraph
 //   { h: 'Heading' }                    → <h2> / '## '
 //   { ul: ['item', ...] }               → list
 //   { dl: [['term', 'definition'], ...] } → definition list
 //   { pre: 'shell text' }                → preformatted block (fenced in Markdown)
+//   { directory: regions }               → regional office links
 //
 // Inline markup is Markdown links — [text](href) — and inline code spans —
 // `like this` — converted for the HTML rendering. Keep it to those two;
 // anything richer belongs in prose or a { pre: ... } block.
 
 export const PAGES = {
+    'o/': {
+        slug: 'o/',
+        title: 'Find your NWS forecast office',
+        folio: 'Forecast offices',
+        dateline: `Choose a city or three-letter code to read the latest Area Forecast Discussion from one of ${officeCount} National Weather Service offices.`,
+        description: `Browse ${officeCount} National Weather Service forecast offices by region, city or NWS office code. Read the latest Area Forecast Discussion in plain English.`,
+        blocks: [{ directory: regions }],
+    },
+
     about: {
         slug: 'about',
         title: 'About Plaincast',
@@ -35,25 +56,26 @@ export const PAGES = {
         dateline: 'What this is, and who makes it',
         description: 'Plaincast translates National Weather Service Area Forecast Discussions into plain English. What it is, how it works, where the data comes from, and who runs it.',
         blocks: [
-            { p: 'Plaincast is a free, independent website that takes the National Weather Service\'s Area Forecast Discussion — the real forecast, written 3 to 4 times a day by the meteorologist on shift — and translates it into plain English.' },
-            { p: 'An Area Forecast Discussion is the most informative weather product the government publishes and the least readable. It is where a forecaster explains their reasoning: which models disagree, what they are watching, how confident they are, and what would have to change for the forecast to bust. None of that survives the trip to a weather app icon. But it is written in dense shorthand for other meteorologists — "hgts fall aft 12Z w/ shrtwv trof apchg the cwa" — so almost nobody outside the field reads it.' },
-            { p: 'Plaincast puts the plain-English summary beside the annotated original, so you can read the translation and still check the forecaster\'s actual words. Nothing is hidden behind the summary.' },
+            { p: 'Plaincast is a free, independent reader for National Weather Service Area Forecast Discussions. [Find your forecast office](/o/) to see what forecasters expect for your region and why.' },
 
-            { h: 'How it works' },
+            { h: 'What is an Area Forecast Discussion?' },
+            { p: 'An Area Forecast Discussion (AFD) is a regional forecast written by National Weather Service meteorologists. It explains what observations and models suggest, where they disagree and what could change the forecast. A single discussion can cover a coastline, nearby valleys and mountains with very different weather.' },
+            { p: 'For example, a forecaster may expect rain along the coast but be unsure how far inland it will reach. Look for the places and times that apply to you. The timestamp tells you when the forecast was issued.' },
+
+            { h: 'How Plaincast works' },
             { ul: [
-                'The latest discussion is fetched live from the National Weather Service API for any of the 123 forecast offices that write one. Nothing is scraped, and no key is required — it is public data.',
-                'Each section is summarized by Anthropic\'s Claude Haiku into readable prose. The model summarizes; it never forecasts, and it is never asked to add information the forecaster did not write. Tables of numbers and sections only a sentence or two long are already plain, so they are shown as the forecaster wrote them, shorthand expanded.',
-                'The original text is annotated in parallel: 230+ meteorological terms carry hover definitions, 109 abbreviation patterns are expanded, and Zulu times are converted to the office\'s local clock.',
-                'The opening brief highlights regional differences and, when the forecast supports it, what remains uncertain. If a summary is unavailable, Plaincast selects sentences from the discussion and expands abbreviations. Forecast history lets you follow a topic through recent editions.',
-                'Every page is readable without JavaScript: the server renders the edition first, and the interactive one loads over it. Where that server-rendered edition includes an AI summary, it is labelled as written by Claude and followed by the National Weather Service\'s text; otherwise you read the NWS text alone, with its shorthand expanded.',
+                `Plaincast retrieves public discussions from the [National Weather Service API](https://api.weather.gov) for ${officeCount} offices. Each office sets its own update schedule.`,
+                'Anthropic’s Claude summarizes the discussion in plain English. When a summary is unavailable, Plaincast can show selected sentences with abbreviations expanded. Summaries can contain errors.',
+                'Choose Original to check the forecaster’s words. Tap an underlined term for a definition. Forecast history lets you compare editions.',
+                'The current discussion can be read without JavaScript. If the server includes an AI summary, it is labelled as written by Claude and followed by selected NWS text. Interactive history and shared past editions require JavaScript.',
             ] },
 
             { h: 'Where the data comes from' },
-            { p: 'Every forecast, alert, and outlook on this site originates with the National Weather Service and the Storm Prediction Center, both part of NOAA. Plaincast adds no observations, no model runs, and no forecasting of its own. It is a reading layer, not a source.' },
+            { p: 'National Weather Service offices issue the forecast discussions and alerts. The [Storm Prediction Center](https://www.spc.noaa.gov/) issues the convective outlook on the [National Desk](/national/). Plaincast makes no forecasts of its own.' },
             { p: 'Plaincast is not affiliated with, endorsed by, or operated by NOAA, the National Weather Service, or any government agency.' },
 
             { h: 'When not to use it' },
-            { p: 'For a life-safety decision, read the original. During a warning, go to [weather.gov](https://www.weather.gov) or your local office directly — Plaincast summarizes a discussion product that can be up to six hours old, and a machine translation is one more layer between you and the forecaster. Plaincast is for understanding the forecast, not for taking shelter.' },
+            { p: 'For warnings and emergency instructions, go directly to [weather.gov](https://www.weather.gov) or the issuing office. Discussions can be hours old.' },
 
             { h: 'Who makes it' },
             { p: 'Plaincast is built and run by Jonah Berg as an independent project. It is free, has no accounts, runs no ads, and sells nothing. The source is public.' },
@@ -76,7 +98,7 @@ export const PAGES = {
 
             { h: 'Report a bug or a bad translation' },
             { p: 'Open an issue at [github.com/jonahberg/plaincast/issues](https://github.com/jonahberg/plaincast/issues). This is the fastest route and the one to prefer, because the fix and the discussion end up in the same public place.' },
-            { p: 'A translation that misreads the forecaster is the single most useful thing to report. Include the office code and roughly when you read it — for example "OKX, Thursday morning" — so the issuance can be found. Discussions are replaced 3 to 4 times a day, so a screenshot of what you saw helps more than a link.' },
+            { p: 'A translation that misreads the forecaster is the single most useful thing to report. Include the office code and roughly when you read it — for example "OKX, Thursday morning" — so the issuance can be found. Offices update discussions throughout the day, so a screenshot of what you saw helps more than a link.' },
 
             { h: 'Report a security issue' },
             { p: 'Security contact and policy are published at [/.well-known/security.txt](/.well-known/security.txt), per [RFC 9116](https://www.rfc-editor.org/rfc/rfc9116). Please report vulnerabilities there rather than in a public issue thread.' },
@@ -108,7 +130,7 @@ export const PAGES = {
             { h: 'The Markdown contract' },
             { p: 'Every page on Plaincast serves two representations from one URL. Send `Accept: text/markdown` and you get the decoded forecast as clean prose — no nav, no scripts, no DOM. When a response includes an AI summary, the summary is labelled as written by Claude and followed by the National Weather Service\'s own text; otherwise the text is the NWS\'s alone, with its shorthand expanded. This is the fastest way to read Plaincast programmatically, and it needs no endpoint at all: request the page URL you already know.' },
             { pre: 'curl -H "Accept: text/markdown" https://plaincast.live/o/OKX/' },
-            { p: 'The site is [acceptmarkdown.com](https://acceptmarkdown.com) compliant: `Vary: Accept` is set on every response, q-values are honoured, and an `Accept` that cannot be satisfied returns `406` listing what is available. Pages also advertise `<link rel="alternate" type="text/markdown">`. Every page is server-rendered, so no JavaScript execution is required either way.' },
+            { p: 'The site is [acceptmarkdown.com](https://acceptmarkdown.com) compliant: `Vary: Accept` is set on every response, q-values are honoured, and an `Accept` that cannot be satisfied returns `406` listing what is available. Pages also advertise `<link rel="alternate" type="text/markdown">`. Current forecast pages are server-rendered. Historical editions and comparisons require JavaScript. Always check the product ID and issuance time before citing a shared edition.' },
             { dl: [
                 ['https://plaincast.live/', 'Site overview plus the current edition for the default office.'],
                 ['https://plaincast.live/o/<CODE>/', 'One office\'s Area Forecast Discussion, decoded. 3-letter NWS code.'],
@@ -136,7 +158,7 @@ export const PAGES = {
             { ul: [
                 'No key, no signup, no quota to request. The limit is per IP: 30 requests a minute on the AI endpoints, and no fixed limit on the page and feed URLs beyond what the CDN absorbs.',
                 'Send a descriptive `User-Agent` naming your project. Anonymous floods are the only thing that would force a key.',
-                'Responses are CDN-cached and carry real `Cache-Control`. Honour it rather than polling — Area Forecast Discussions are reissued 3 to 4 times a day, not continuously.',
+                'Responses are CDN-cached and carry real `Cache-Control`. Respect the cache window. Issuance schedules vary by office.',
                 'Data is the National Weather Service\'s and is public domain. Plaincast adds the decoding, not the forecast. Attribute NOAA, and say the plain English came from a machine.',
             ] },
 
@@ -217,11 +239,37 @@ function inlineMarkdown(text) {
     return String(text).replace(/\]\((\/[^)\s]*)\)/g, '](https://plaincast.live$1)');
 }
 
+function directoryHtml(groups) {
+    const jumps = groups.map(({ label, id, offices }) =>
+        `<li><a href="#${id}">${escHtml(label)} <span aria-hidden="true">${offices.length}</span></a></li>`
+    );
+    const sections = groups.map(({ label, id, offices }) => {
+        const links = offices.map(({ city, code, href }) =>
+            `<li><a href="${escHtml(href)}"><span>${escHtml(city)}</span> <span class="directory-code">${escHtml(code)}</span></a></li>`
+        );
+        return `<section class="office-region" aria-labelledby="${id}">
+            <div class="region-heading">
+                <h2 id="${id}" tabindex="-1">${escHtml(label)}</h2>
+                <a href="#regions">All regions <span aria-hidden="true">↑</span></a>
+            </div>
+            <ul>${links.join('\n')}</ul>
+        </section>`;
+    });
+    return `<div class="office-directory">
+        <nav aria-labelledby="regions">
+            <h2 id="regions" tabindex="-1">Browse by region</h2>
+            <ul>${jumps.join('\n')}</ul>
+        </nav>
+        <div>${sections.join('\n')}</div>
+    </div>`;
+}
+
 export function renderBlocksHtml(blocks) {
     const out = [];
     for (const b of blocks) {
         if (b.h) out.push(`        <h2 class="page-heading">${escHtml(b.h)}</h2>`);
         else if (b.p) out.push(`        <p>${inlineHtml(b.p)}</p>`);
+        else if (b.directory) out.push(directoryHtml(b.directory));
         else if (b.ul) {
             out.push('        <ul class="page-list">');
             for (const li of b.ul) out.push(`            <li>${inlineHtml(li)}</li>`);
@@ -246,6 +294,14 @@ export function renderBlocksMarkdown(blocks) {
     for (const b of blocks) {
         if (b.h) out.push(`## ${b.h}`);
         else if (b.p) out.push(inlineMarkdown(b.p));
+        else if (b.directory) {
+            for (const { label, offices } of b.directory) {
+                out.push(`## ${label}`);
+                out.push(offices.map(({ city, code, href }) =>
+                    inlineMarkdown(`- [${city} (${code})](${href})`)
+                ).join('\n'));
+            }
+        }
         else if (b.pre) out.push('```bash\n' + b.pre + '\n```');
         else if (b.ul) out.push(b.ul.map(li => `- ${inlineMarkdown(li)}`).join('\n'));
         else if (b.dl) out.push(b.dl.map(([t, d]) => `- **${t}** — ${inlineMarkdown(d)}`).join('\n'));

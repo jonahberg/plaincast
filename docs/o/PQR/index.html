@@ -12,11 +12,11 @@
          together with scripts/build-offices.mjs, then regenerate
          (bun scripts/build-offices.mjs). The structured data below is the
          HOMEPAGE's: the office pages drop every block and carry their own
-         WebPage (scripts/build-offices.mjs officeJsonLd). The OFFICE_COUNT
-         placeholders in it are filled from the office roster by
-         scripts/app-shell.mjs, so the number cannot go stale. -->
-    <title>Portland NWS Forecast in Plain English · Plaincast</title>
-    <meta name="description" content="The latest National Weather Service Area Forecast Discussion for Portland (PQR), translated into plain English — the real forecast, decoded. Updated 3–4 times daily.">
+         WebPage (scripts/build-offices.mjs officeJsonLd). Homepage schema is generated
+         by scripts/app-shell.mjs with the current office count. -->
+    <title>Portland NWS PQR Forecast Discussion · Plaincast</title>
+    <meta name="description" content="Read the Portland (PQR) Area Forecast Discussion in plain English. Compare updates and see what National Weather Service forecasters are watching.">
+    <meta name="google-site-verification" content="IdNCtGpFPAc0ZPT6T41Z-KgfP-AzHr7qfAn-7asX96Y">
     <meta name="theme-color" content="#ffffff">
     <meta name="author" content="Jonah Berg">
     <link rel="canonical" href="https://plaincast.live/o/PQR/">
@@ -41,8 +41,8 @@
     <meta property="og:type" content="website">
     <meta property="og:locale" content="en_US">
     <meta property="og:url" content="https://plaincast.live/o/PQR/">
-    <meta property="og:title" content="Portland NWS Forecast in Plain English · Plaincast">
-    <meta property="og:description" content="The latest National Weather Service Area Forecast Discussion for Portland (PQR), translated into plain English — the real forecast, decoded. Updated 3–4 times daily.">
+    <meta property="og:title" content="Portland NWS PQR Forecast Discussion · Plaincast">
+    <meta property="og:description" content="Read the Portland (PQR) Area Forecast Discussion in plain English. Compare updates and see what National Weather Service forecasters are watching.">
     <meta property="og:site_name" content="Plaincast">
     <meta property="og:image" content="https://plaincast.live/api/og?office=PQR">
     <meta property="og:image:type" content="image/png">
@@ -52,20 +52,19 @@
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Portland NWS Forecast in Plain English · Plaincast">
-    <meta name="twitter:description" content="The latest National Weather Service Area Forecast Discussion for Portland (PQR), translated into plain English — the real forecast, decoded. Updated 3–4 times daily.">
+    <meta name="twitter:title" content="Portland NWS PQR Forecast Discussion · Plaincast">
+    <meta name="twitter:description" content="Read the Portland (PQR) Area Forecast Discussion in plain English. Compare updates and see what National Weather Service forecasters are watching.">
     <meta name="twitter:image" content="https://plaincast.live/api/og?office=PQR">
     <meta name="twitter:image:alt" content="Latest NWS forecast for Portland, decoded into plain English">
 
-    <!-- Structured Data -->
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
         "@type": "WebPage",
         "@id": "https://plaincast.live/o/PQR/",
         "url": "https://plaincast.live/o/PQR/",
-        "name": "Portland NWS Forecast in Plain English · Plaincast",
-        "description": "The latest National Weather Service Area Forecast Discussion for Portland (PQR), translated into plain English — the real forecast, decoded. Updated 3–4 times daily.",
+        "name": "Portland NWS PQR Forecast Discussion · Plaincast",
+        "description": "Read the Portland (PQR) Area Forecast Discussion in plain English. Compare updates and see what National Weather Service forecasters are watching.",
         "inLanguage": "en-US",
         "isPartOf": {
             "@type": "WebSite",
@@ -120,14 +119,14 @@
         <main class="mx-auto w-full max-w-reading px-4 py-10 sm:px-6">
             <h1 class="sr-only">Portland (PQR) — the National Weather Service forecast in plain English · Plaincast</h1>
             <p class="font-serif text-[2rem] leading-[1.1] font-semibold tracking-[-0.02em] sm:text-[2.5rem]">Plaincast</p>
-            <p class="mt-4 max-w-[34em] font-serif text-[1.1875rem] leading-[1.45] text-pretty sm:text-[1.375rem]">What the forecast actually says — NWS Area Forecast Discussions, decoded into plain English.</p>
+            <p class="mt-4 max-w-[34em] font-serif text-[1.1875rem] leading-[1.45] text-pretty sm:text-[1.375rem]">An Area Forecast Discussion explains what National Weather Service forecasters expect across a region, why the forecast changed and where they see uncertainty. Plaincast puts that reasoning in plain English.</p>
 
             <div id="sections-ssr">
                 <div class="loading" id="loading">Setting the type…</div>
             </div>
 
             <nav class="mt-12 border-t pt-8" aria-label="All Plaincast forecast offices">
-                <h2 class="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">The forecast, office by office</h2>
+                <h2 class="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground"><a href="/o/">All forecast offices by region</a></h2>
                 <p class="mt-3 text-sm"><a href="/national/">The National Desk — where the weather is today →</a></p>
                 <ul class="office-index-list mt-4 list-none columns-2 gap-6 text-sm leading-6 sm:columns-3">
                 <li><a href="/o/ALY/">Albany (ALY)</a></li>

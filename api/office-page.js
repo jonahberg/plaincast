@@ -47,7 +47,8 @@ import { fileURLToPath } from 'node:url';
 import { OFFICE_NAMES, OFFICE_TIMEZONES, SECTION_NAMES } from '../docs/js/offices.js';
 import { isTabularSection } from '../docs/js/tabular.js';
 import { isUntranslatable } from '../docs/js/untranslatable.js';
-import { renderOfficePage, escHtml, officeTitle } from '../scripts/build-offices.mjs';
+import { renderOfficePage, escHtml } from '../scripts/build-offices.mjs';
+import { officeCanonical, officeTitle, officeDescription } from '../shadcn/src/lib/seo.js';
 import { ASSET_PLACEHOLDERS } from '../scripts/app-shell.mjs';
 import { fetchAFDList, fetchAFDProduct, productUrlFromItem } from './_utils.js';
 import { changedParagraphs } from './_changed-paragraphs.js';
@@ -62,8 +63,7 @@ import { AI_FOR_AGENTS, STORE_RENDER, officeTag, readRenderableEdition, switchOn
 import { CACHE_TAG_HEADER, tagResponse } from './_shared-cache.js';
 import { displaySections, sectionHeadings, translatableSections } from './_translatable.js';
 import { aiParagraphs } from './_ai-text.js';
-// ChST / SST where Intl prints "GMT+10" / "GMT-11" (Guam, American Samoa).
-import { formatInZone } from '../shadcn/src/lib/format.js';
+import { formatIssued, isoInstant, nwsProductId, nwsProductUrl } from './_edition-source.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -201,15 +201,16 @@ function titleCase(key) {
 // Markdown representation in a real document, with its canonical and a real
 // H1 inside <main> (the heading rule), so the URL still says what it is.
 export function minimalOfficeHtml(code, city, markdown) {
-    const canonical = `https://plaincast.live/o/${code}/`;
+    const canonical = officeCanonical(code);
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${escHtml(officeTitle(city))}</title>
-    <link rel="canonical" href="${canonical}">
-    <link rel="alternate" type="text/markdown" href="${canonical}">
+    <title>${escHtml(officeTitle(city, code))}</title>
+    <meta name="description" content="${escHtml(officeDescription(city, code))}">
+    <link rel="canonical" href="${escHtml(canonical)}">
+    <link rel="alternate" type="text/markdown" href="${escHtml(canonical)}">
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -249,6 +250,9 @@ export function pickSections(sections) {
 // remnants), but keeps paragraph boundaries instead of flattening to a lede.
 export function sectionParagraphs(text) {
     return String(text || '')
+        // Keep short timing subheads with the forecast they qualify, without
+        // counting a heading as a paragraph against the excerpt limit.
+        .replace(/^([^\n]{0,35}\b(?:today|tonight|tomorrow|overnight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b[^\n:]{0,20}:)\s*\n\s*/gim, '$1 ')
         .split(/\n\s*\n+/)
         .map(p => p
             .split('\n')
@@ -260,20 +264,10 @@ export function sectionParagraphs(text) {
             .replace(/^\s*Issued at [^.\n]*\d{4}\s*/i, '')
             .replace(/\s+/g, ' ')
             .trim())
-        .filter(p => p.length >= 40)
+        // Brief forecasts such as "Patchy fog is expected this morning."
+        // are meaningful. Keep sentences while dropping signatures and dates.
+        .filter(p => p.length >= 40 || (/\w\s+\S/.test(p) && /[.!?]$/.test(p) && !/^(?:issued|updated|as of)\b/i.test(p)))
         .slice(0, MAX_PARAS_PER_SECTION);
-}
-
-function formatIssued(iso, tz) {
-    try {
-        const d = new Date(iso);
-        if (Number.isNaN(d.getTime())) return null;
-        return formatInZone(d, {
-            weekday: 'long', month: 'long', day: 'numeric',
-            hour: 'numeric', minute: '2-digit',
-            timeZone: tz, timeZoneName: 'short',
-        });
-    } catch { return null; }
 }
 
 // The decoded edition both representations render from: the picked narrative
@@ -339,22 +333,14 @@ export function buildSsrHtml(code, city, productText, issuanceTime, changelogHtm
 
     const tz = OFFICE_TIMEZONES[code] || 'America/Los_Angeles';
     const issued = formatIssued(issuanceTime, tz);
-    const metaLine = issued
-        ? `        <p class="ssr-meta">Area Forecast Discussion · National Weather Service ${escHtml(city)} (${escHtml(code)}) · issued ${issuedHtml(issued, issuanceTime)}.</p>\n`
-        : `        <p class="ssr-meta">Area Forecast Discussion · National Weather Service ${escHtml(city)} (${escHtml(code)}).</p>\n`;
+    const metaLine = editionDateline(code, city, issued, issuanceTime, opts?.productId);
 
-    // No link to "the interactive edition": it is this URL (the legacy
-    // /?office=<CODE> form now 308s back here), and it loads over this text
-    // whenever JavaScript runs.
-    const note = ai
-        ? `        <p class="ssr-note">Each section above opens with a plain-English summary written by AI (Claude) from the ` +
-          `National Weather Service's text, which follows it as the original; a section only a sentence or two long ` +
-          `has no summary. The full Plaincast experience — the ` +
-          `annotated original, with the <a href="/o/${escHtml(code)}/?view=changelog">forecast changelog</a> — loads ` +
-          `automatically with JavaScript.</p>`
-        : `        <p class="ssr-note">This is the plain-text edition, decoded without AI so it loads anywhere. ` +
-          `The full Plaincast experience — plain-English summaries beside the annotated original, with the ` +
-          `<a href="/o/${escHtml(code)}/?view=changelog">forecast changelog</a> — loads automatically with JavaScript.</p>`;
+    const attribution = ai
+        ? 'Each translated section opens with a plain-English summary written by AI (Claude). ' +
+          'Expand the original to read selected National Weather Service passages with shorthand expanded.'
+        : 'These are selected National Weather Service passages, decoded without AI by expanding shorthand.';
+    const note = `        <p class="ssr-note">${attribution} With JavaScript, you can read the annotated discussion and ` +
+        `<a href="/o/${escHtml(code)}/?view=changelog">forecast changelog</a>.</p>`;
 
     return `\n${metaLine}${changelogHtml || ''}${articles.join('\n')}\n${note}\n    `;
 }
@@ -366,9 +352,12 @@ export function issuedHtml(issued, issuanceTime) {
     return iso ? `<time datetime="${escHtml(iso)}">${escHtml(issued)}</time>` : escHtml(issued);
 }
 
-function isoInstant(t) {
-    if (typeof t !== 'string' || !Number.isFinite(Date.parse(t))) return null;
-    return t;
+// Link the exact source in the dateline so even a short excerpt is verifiable.
+export function editionDateline(code, city, issued, issuanceTime, productId) {
+    const source = nwsProductUrl(productId);
+    const when = issued ? ` · issued ${issuedHtml(issued, issuanceTime)}` : '';
+    const link = source ? ` <a href="${escHtml(source)}">Full NWS discussion (JSON)</a>` : '';
+    return `        <p class="ssr-meta">Area Forecast Discussion · National Weather Service ${escHtml(city)} (${escHtml(code)})${when}.${link}</p>\n`;
 }
 
 // The label every AI summary carries in the HTML, and the one on the NWS
@@ -427,7 +416,7 @@ export function aiForSections(productText, entry, office, id, limit = Infinity) 
 // the homepage (shadcn/index.html). No such block, or no parseable time: the
 // page is returned unchanged.
 export const HOME_PAGE_ID = 'https://plaincast.live/';
-export const officePageId = (code) => `https://plaincast.live/o/${code}/`;
+export const officePageId = officeCanonical;
 
 export function withDateModified(html, pageId, issuanceTime) {
     const iso = isoInstant(issuanceTime);
@@ -509,7 +498,7 @@ export async function liveEdition(code, wantExtras, { revisions = true } = {}) {
     // shared store the AI endpoints write) start now, in parallel with
     // the product and changelog fetches; awaited last, they add at most
     // the store's short read timeout.
-    const latestId = items[0]?.id || null;
+    const latestId = items[0]?.id || nwsProductId(prodUrl);
     const extrasPending = wantExtras && latestId ? fetchBootExtras(code, latestId) : null;
     const current = fetchAFDProduct(prodUrl, { signal });
     const previous = revisions && items[1] ? fetchPrevious(items[1], signal) : null;
@@ -607,10 +596,10 @@ export default async function handler(req, res) {
         const extras = extrasPending ? await extrasPending : null;
         const ai = aiForAgents ? aiForSections(text, extras?.translation, code, product.id) : null;
         const ssr = buildSsrHtml(code, city, text, product.issuanceTime, changelog.html,
-            aiForAgents ? { ai } : null);
+            { ai, productId: product.id });
         if (!baked.includes(LOADING_DIV)) throw new Error('skeleton marker missing from template');
 
-        const canonical = `https://plaincast.live/o/${code}/`;
+        const canonical = officeCanonical(code);
         const markdown = renderEditionMarkdown({
             code, city,
             sections: withAi(editionSections(text), ai),
@@ -618,7 +607,7 @@ export default async function handler(req, res) {
             changelogNote: changelog.markdown,
             canonical,
             moreHref: canonical,
-            ...(aiForAgents ? { aiIncluded: Boolean(ai), issuedIso: product.issuanceTime } : {}),
+            aiIncluded: Boolean(ai), issuedIso: product.issuanceTime, productId: product.id,
         });
 
         // replacer fn: `$`-sequences in forecast text must not be interpreted
@@ -650,8 +639,8 @@ export default async function handler(req, res) {
             [HTML]: baked,
             [MARKDOWN]: renderEditionMarkdown({
                 code, city, sections: [], issued: null, changelogNote: '',
-                canonical: `https://plaincast.live/o/${code}/`,
-                moreHref: `https://plaincast.live/o/${code}/`,
+                canonical: officeCanonical(code),
+                moreHref: officeCanonical(code),
             }),
         }, { cacheControl: 'public, s-maxage=300' });
     }

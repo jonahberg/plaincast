@@ -32,7 +32,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { OFFICE_NAMES } from '../docs/js/offices.js';
 import { OFFICE_GROUPS } from '../shadcn/src/lib/offices-groups.js';
 import { buildAppShell, injectOfficeIndex, officeIndexCodes } from './app-shell.mjs';
-import { officeTitle } from '../shadcn/src/lib/seo.js';
+import {
+    HOME_TITLE as TITLE_TEMPLATE, HOME_DESCRIPTION as DESC_TEMPLATE,
+    officeDescription, officeImageAlt, officeTitle, officeSchema,
+} from '../shadcn/src/lib/seo.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DOCS = join(__dirname, '..', 'docs');
@@ -45,9 +48,6 @@ export const LLMS_TXT = join(DOCS, 'llms.txt');
 export const OPENAPI = join(DOCS, 'openapi.json');
 export const VERCEL_JSON = join(__dirname, '..', 'vercel.json');
 
-// Exact strings from docs/index.html that vary per office.
-const TITLE_TEMPLATE = 'Plaincast - What the forecast actually says';
-const DESC_TEMPLATE = 'NWS meteorologists write the real forecasts 3-4x daily, but in dense shorthand. Plaincast uses AI to translate them into plain English anyone can read.';
 // Homepage og:image:alt / twitter:image:alt text; rewritten per office below.
 const ALT_TEMPLATE = 'The NWS forecast, decoded into plain English';
 
@@ -55,50 +55,11 @@ export function escHtml(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-// officeTitle lives in shadcn/src/lib/seo.js so the React app's
-// document.title uses the exact same format (re-exported for callers here).
-export { officeTitle };
-export function officeDescription(city, code) {
-    return `The latest National Weather Service Area Forecast Discussion for ${city} (${code}), translated into plain English — the real forecast, decoded. Updated 3–4 times daily.`;
-}
-export function officeImageAlt(city) {
-    return `Latest NWS forecast for ${city}, decoded into plain English`;
-}
-
-// Office-specific structured data: WebPage (with BreadcrumbList home→office)
-// about a Place. It is the office page's ONLY block: the template's own
-// blocks (the homepage's WebPage, and the site-wide WebApplication, FAQPage
-// and HowTo) describe the homepage and stay there (renderOfficePage).
-// api/office-page.js adds dateModified (the issuance time) after the @id line.
+// Office identity is shared with in-app navigation. The server adds the
+// issuance time when the discussion is available.
+export { officeTitle, officeDescription, officeImageAlt };
 export function officeJsonLd(code, city) {
-    const url = `https://plaincast.live/o/${code}/`;
-    const data = {
-        '@context': 'https://schema.org',
-        '@type': 'WebPage',
-        '@id': url,
-        'url': url,
-        'name': officeTitle(city),
-        'description': officeDescription(city, code),
-        'inLanguage': 'en-US',
-        'isPartOf': {
-            '@type': 'WebSite',
-            'name': 'Plaincast',
-            'url': 'https://plaincast.live'
-        },
-        'about': {
-            '@type': 'Place',
-            'name': city,
-            'description': `Forecast area of the National Weather Service ${city} office (${code})`
-        },
-        'breadcrumb': {
-            '@type': 'BreadcrumbList',
-            'itemListElement': [
-                { '@type': 'ListItem', 'position': 1, 'name': 'Plaincast', 'item': 'https://plaincast.live/' },
-                { '@type': 'ListItem', 'position': 2, 'name': `${city} (${code})`, 'item': url }
-            ]
-        },
-        'significantLink': `https://plaincast.live/o/${code}/?view=changelog`
-    };
+    const data = officeSchema(code, city);
     // `<` escaped so the JSON can never terminate the <script> element early.
     const json = JSON.stringify(data, null, 4).replace(/</g, '\\u003c');
     return `<script type="application/ld+json">\n    ${json.split('\n').join('\n    ')}\n    </script>`;
@@ -120,7 +81,7 @@ export function withOfficeJsonLd(html, code, city) {
 }
 
 export function renderOfficePage(template, code, city) {
-    const title = escHtml(officeTitle(city));
+    const title = escHtml(officeTitle(city, code));
     const desc = escHtml(officeDescription(city, code));
     // Structured data first: the homepage's WebPage block repeats the title
     // and description template strings, which the rewrites below would
@@ -178,7 +139,7 @@ export function renderSitemap(codes) {
     const urls = ['  <url><loc>https://plaincast.live/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>'];
     urls.push('  <url><loc>https://plaincast.live/national/</loc><changefreq>daily</changefreq><priority>0.9</priority></url>');
     // Trust anchors: static prose, so they change on deploy rather than daily.
-    for (const slug of ['about', 'contact', 'developers', 'privacy']) {
+    for (const slug of ['o/', 'about', 'contact', 'developers', 'privacy']) {
         urls.push(`  <url><loc>https://plaincast.live/${slug}</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>`);
     }
     for (const code of codes) {
