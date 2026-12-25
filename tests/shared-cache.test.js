@@ -14,8 +14,8 @@ afterEach(() => {
 
 describe('api/_shared-cache.js key builders', () => {
     it('build versioned keys per family', () => {
-        expect(translationKey('LOX', 'a1b2-c3')).toBe('ti:v7:LOX:a1b2-c3');
-        expect(translationKey('lox', 'a1b2-c3')).toBe('ti:v7:LOX:a1b2-c3');
+        expect(translationKey('LOX', 'a1b2-c3')).toBe('ti:v8:LOX:a1b2-c3');
+        expect(translationKey('lox', 'a1b2-c3')).toBe('ti:v8:LOX:a1b2-c3');
         expect(changelogKey('OKX', 'cur-1')).toBe('cl:v4:OKX:cur-1');
         expect(ledeKey('2026-11-12T05:23:00Z')).toBe('lede:v3:2026-11-12T05:23:00.000Z');
     });
@@ -141,7 +141,7 @@ describe('api/_shared-cache.js engine key builders', () => {
         expect(pollStateKey()).toBe('poll:v1');
         expect(leaseKey()).toBe('lease:v1');
         expect(modelCallsKey('2026-11-18')).toBe('mc:v1:2026-11-18');
-        expect(sectionKey('LOX', 'a'.repeat(64))).toBe(`ts:v3:LOX:${'a'.repeat(64)}`);
+        expect(sectionKey('LOX', 'a'.repeat(64))).toBe(`ts:v4:LOX:${'a'.repeat(64)}`);
     });
 
     it('return null for input that cannot name an entry', () => {

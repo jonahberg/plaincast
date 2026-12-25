@@ -39,6 +39,13 @@ describe('editorial model contract', () => {
         expect(result({ watch: '' }).brief.watch).toBe('');
     });
 
+    it('accepts paragraph citations only when they cover the actual brief', () => {
+        const ids = evidence.map(quote => task.sources.findIndex(s => s.replace(/\s+/g, ' ').includes(quote)) + 1);
+        expect(result({ evidence: ids })).toEqual({ translation, brief });
+        expect(result({ evidence: [0, ...ids] }).brief).toBeNull();
+        expect(result({ evidence: [ids[0]] }).brief).toBeNull();
+    });
+
     it('an unsupported number, local quote, unit, hazard or malformed field drops only the brief', () => {
         for (const patch of [
             { evidence: [] }, { evidence: ['Rain will reach downtown Los Angeles'] },

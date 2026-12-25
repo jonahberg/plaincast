@@ -65,12 +65,31 @@ export function fallbackBrief(sections, tz) {
     const other = ranked.find(s => s !== lead && main.includes(s) && s.length <= 200);
     // Never put a less important sentence in larger type simply because
     // it is shorter. Long leads use the place as the heading.
+    // A qualified impact after a complete forecast clause can stand on its
+    // own, but only with its uncertainty intact in the very next sentence.
+    const split = lead.match(/^(.{12,93}\b(?:is|are) expected [^,]+), possibly with ([^,]+)\.$/i);
     const title = lead.length <= 100 && !/\bas well\b/i.test(lead) ? lead : '';
-    const headline = title ? title.replace(/\.$/, '') : '';
+    const headline = title ? title.replace(/\.$/, '') : split?.[1] || '';
     let summary = title === lead ? other || '' : lead;
+    if (!title && split) {
+        const detail = split[2];
+        summary = 'Possible impacts include ' + detail + '.';
+        if (other && summary.length + other.length < 290) summary += ' ' + other;
+    }
     if (!headline && other && summary.length + other.length < 290) summary += ' ' + other;
     const watch = pool.find(s => s !== title && !summary.includes(s) && s.length <= 210
         && CAVEAT.test(s) && /\b(?:rain\w*|snow\w*|flood\w*|storm\w*|winds?|heat|temperatures?|ice|fog|timing|track)\b/i.test(s)
         && !/\b(?:its|this|that|their|these|those)\b/i.test(s)) || '';
+    // Keep a preliminary accumulation forecast inseparable from the
+    // forecaster's nearby qualification, even across a paragraph break.
+    if (!watch && priority(lead) && /\b(?:rain|storm|flood|snow)/i.test(lead)) {
+        for (const s of context) {
+            const raw = s.text.replace(/\s+/g, ' ');
+            const pair = raw.match(/\b(The (?:current |preliminary )?(?:rainfall|snowfall) forecast [^.]{1,140}\.)[^.]{0,155}\.?\s*((?:This|The) preliminary forecast (?:may|could) [^.]{1,64}\.)/i);
+            if (pair && pair[1].length + pair[2].length <= 215 && !summary.includes(pair[1])) {
+                return { headline, summary, watch: pair[1] + ' ' + pair[2] };
+            }
+        }
+    }
     return { headline, summary, watch };
 }

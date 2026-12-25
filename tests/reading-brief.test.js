@@ -25,6 +25,16 @@ High confidence in the forecast for KLAX.`);
         expect(b.watch).toContain('uncertain');
         expect(read(b)).not.toContain('High confidence');
     });
+    test('a long lead keeps the conditional impact and preliminary amounts in context', () => {
+        const b = briefOf(`.SYNOPSIS...
+Warm weather continues. A stronger storm is expected across Southern California on Wednesday, possibly with heavy rain and significant flooding on the coast.
+.LONG TERM...
+The current rainfall forecast calls for 3-6 inches at lower elevations. This preliminary forecast could still change.`);
+        expect(b.headline).toContain('Wednesday');
+        expect(b.summary).toContain('Possible impacts include heavy rain');
+        expect(b.watch).toContain('3-6 inches');
+        expect(b.watch).toContain('could still change');
+    });
     test('preserves a short final warning and recognizes an actual signature', () => {
         for (const phrase of ['Flooding possible.', 'Heavy Snow', 'Hail likely.']) {
             const { sections, forecaster } = parseSections('.DISCUSSION...\nRain continues.\n\n' + phrase + '\n&&');

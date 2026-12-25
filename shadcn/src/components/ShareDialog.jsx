@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Copy, Download, Share2 } from 'lucide-react';
 import { OFFICE_NAMES, OFFICE_TIMEZONES } from '@data/offices.js';
 import { Button } from '@/components/ui/button';
@@ -22,15 +22,16 @@ export function ShareDialog({ office, shareUrl, issuedAt, brief, trigger, onClos
     const [image, setImage] = useState(null);
     const [copy, setCopy] = useState('');
     const [shareError, setShareError] = useState(false);
-    const canvas = useRef(null);
+    // The portal mounts after this component. Render only when its canvas exists.
+    const [canvas, setCanvas] = useState(null);
 
     useEffect(() => {
-        if (!data.filename) return;
+        if (!data.filename || !canvas) return;
         let cancelled = false;
         let href;
         // Prepare the file up front. Waiting for a PNG inside the button
         // handler loses iOS's transient user activation for navigator.share.
-        renderClipping(canvas.current, data).then(blob => {
+        renderClipping(canvas, data).then(blob => {
             if (cancelled) return;
             href = URL.createObjectURL(blob);
             setImage({ href, files: shareFiles(blob, data) });
@@ -41,7 +42,7 @@ export function ShareDialog({ office, shareUrl, issuedAt, brief, trigger, onClos
             cancelled = true;
             if (href) URL.revokeObjectURL(href);
         };
-    }, [data]);
+    }, [data, canvas]);
 
     const copyLink = async () => {
         try {
@@ -76,7 +77,7 @@ export function ShareDialog({ office, shareUrl, issuedAt, brief, trigger, onClos
                 </DialogHeader>
                 {data.filename && !image?.failed && (
                     <div className="flex max-h-[52dvh] justify-center overflow-auto rounded-sm border bg-muted">
-                        <canvas ref={canvas} className="h-auto w-full self-start bg-white" role="img"
+                        <canvas ref={setCanvas} className="h-auto w-full self-start bg-white" role="img"
                             aria-label={[data.headline, data.summary, data.watch].filter(Boolean).join(' ')} />
                     </div>
                 )}
