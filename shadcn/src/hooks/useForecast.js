@@ -6,7 +6,7 @@ import { fetchEditionSnapshot } from '@/lib/ai';
 import { onDemand } from '@/lib/on-demand';
 import { currentRoute, officeUrl } from '@/lib/route';
 import {
-    dropExpiredAlerts, fetchAFDList, fetchAlerts, fetchChangelog, fetchConditions, fetchProduct, historyItems, verifiedChange,
+    dropExpiredAlerts, fetchAFDList, fetchAlerts, fetchChangelog, fetchConditions, fetchProduct, historyItems, isNewerEdition, verifiedChange,
 } from '@/lib/nws';
 import { loadLastEdition, saveLastEdition } from '@/lib/offline';
 import { track } from '@/lib/track';
@@ -267,7 +267,7 @@ export function useForecast({ initial, office, editionId, inChangelog, renderedR
                 : [{ id: bootProduct.id, url: productUrl(bootProduct.id), time: new Date(bootTime) },
                     ...items.filter(i => Number.isFinite(bootTime) && i.time.getTime() < bootTime)];
             setEditions(list);
-            if (idx > 0 || (idx < 0 && Number.isFinite(bootTime) && items[0].time.getTime() > bootTime)) {
+            if (isNewerEdition(graph[0], bootProduct.id, bootTime)) {
                 setNewerEdition(items[0].id);
             }
             announce(`Forecast for ${OFFICE_NAMES[code]} loaded`);
@@ -322,11 +322,11 @@ export function useForecast({ initial, office, editionId, inChangelog, renderedR
                 // Only a different forecast load supersedes this result.
                 if (gen !== generation.current) return;
                 const latest = graph[0];
-                if (latest && latest.id !== productId) setNewerEdition(latest.id);
+                if (isNewerEdition(latest, productId, state.issuedAt?.getTime())) setNewerEdition(latest.id);
             } catch (e) { /* silent retry next cycle */ }
         }, interval);
         return () => clearInterval(timer);
-    }, [office, productId, severe, viewingHistorical, inChangelog, loadAlerts]);
+    }, [office, productId, state.issuedAt, severe, viewingHistorical, inChangelog, loadAlerts]);
 
     // Online/offline transitions
     useEffect(() => {

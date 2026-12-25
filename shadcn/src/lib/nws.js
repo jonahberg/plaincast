@@ -3,6 +3,7 @@
 // deployed site's /api helpers (conditions, changelog) which soft-fail when
 // unavailable (standalone dev).
 
+import { parseBoot, readBoot } from './boot.js';
 import { OFFICE_COORDS, OFFICE_STATES, OFFICE_SENDER, alertOfficeCode } from '../../../docs/js/offices.js';
 
 const HEADERS = { 'User-Agent': 'Plaincast/1.0 (plaincast.live; shadcn edition)' };
@@ -10,6 +11,44 @@ const HEADERS = { 'User-Agent': 'Plaincast/1.0 (plaincast.live; shadcn edition)'
 // AFD product list, cached for 60s per office (shared by loads, the editions
 // selector, and refresh polling — same shape as app.js fetchAFDListShared).
 let afdListCache = { office: null, time: 0, graph: null };
+
+// NWS edge caches can disagree. The page for an office can carry a more
+// recent discussion than the list returned to the reader's browser. Reuse
+// that product in the picker, history and reading view, without executing
+// or importing any markup. Only recheck a list older than one typical
+// issuance interval. This page request never runs a model.
+const CHECK_AGE = 6 * 3600000;
+
+export function isNewerEdition(item, id, issuedAt) {
+    return Boolean(item?.id && item.id !== id && Number.isFinite(issuedAt)
+        && Date.parse(item.issuanceTime) > issuedAt);
+}
+
+async function reconcileList(office, graph) {
+    const latest = graph[0];
+    const stamp = Date.parse(latest?.issuanceTime);
+    if (!Number.isFinite(stamp)) return null;
+    let candidate = latest;
+    const consider = product => {
+        if (isNewerEdition(product, candidate.id, Date.parse(candidate.issuanceTime))) candidate = product;
+    };
+    const embedded = readBoot();
+    if (embedded?.office === office) consider(embedded.product);
+    if (afdListCache.office === office) consider(afdListCache.supplement);
+    if (Date.now() - Date.parse(candidate.issuanceTime) > CHECK_AGE && /^[A-Z]{3}$/.test(office)) {
+        try {
+            const page = await fetch(`/o/${office}/`, {
+                headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(2500),
+            });
+            if (page.ok) {
+                const json = (await page.text()).match(/<script type="application\/json" id="plaincast-boot">([^<]+)<\/script>/)?.[1];
+                const boot = parseBoot(json);
+                if (boot?.office === office) consider(boot.product);
+            }
+        } catch { /* Keep the best available NWS result. */ }
+    }
+    return candidate === latest ? null : candidate;
+}
 
 export async function fetchAFDList(office, { force = false } = {}) {
     if (!force && afdListCache.office === office && afdListCache.graph
@@ -22,8 +61,10 @@ export async function fetchAFDList(office, { force = false } = {}) {
     });
     if (!res.ok) throw new Error(`NWS API error: ${res.status} ${res.statusText}`);
     const data = await res.json();
-    const graph = data['@graph'] || [];
-    afdListCache = { office, time: Date.now(), graph };
+    const list = Array.isArray(data?.['@graph']) ? data['@graph'] : [];
+    const supplement = await reconcileList(office, list);
+    const graph = supplement ? [supplement, ...list.filter(p => p.id !== supplement.id)] : list;
+    afdListCache = { office, time: Date.now(), graph, supplement };
     return graph;
 }
 
@@ -36,6 +77,8 @@ export function historyItems(graph, limit = 10) {
 }
 
 export async function fetchProduct(url) {
+    const product = afdListCache.supplement;
+    if (product && url === `https://api.weather.gov/products/${product.id}`) return product;
     const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(10000) });
     if (!res.ok) throw new Error(`NWS API error: ${res.status} ${res.statusText}`);
     return res.json();
