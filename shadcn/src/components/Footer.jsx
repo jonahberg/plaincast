@@ -111,6 +111,7 @@ export function Footer({ office, rawUrl }) {
                             <Rss className="size-3.5" aria-hidden="true" />
                             RSS
                         </a>
+                        <a className={`${LINK} ${TOUCH_ROW}`} href="/o/">Office directory</a>
                         <a className={`${LINK} ${TOUCH_ROW}`} href="/about">About</a>
                         <a className={`${LINK} ${TOUCH_ROW}`} href="/developers">Developers</a>
                         <a className={`${LINK} ${TOUCH_ROW}`} href="/contact">Contact</a>

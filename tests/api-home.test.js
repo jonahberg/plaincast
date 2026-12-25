@@ -181,7 +181,7 @@ describe('the homepage is readable without JavaScript', () => {
         expect(page[0]['@id']).toBe('https://plaincast.live/');
         expect(page[0].dateModified).toBe('2026-07-03T11:40:00+00:00');
         // The homepage keeps the site-wide blocks.
-        expect(blocks.map(b => b['@type']).sort()).toEqual(['FAQPage', 'HowTo', 'WebApplication', 'WebPage']);
+        expect(blocks.map(b => b['@type']).sort()).toEqual(['WebApplication', 'WebPage', 'WebSite']);
     });
 
     it('an unparseable issuance time leaves the dateline as text and the JSON-LD without dateModified', async () => {

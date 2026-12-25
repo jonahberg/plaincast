@@ -169,13 +169,13 @@ describe('alert status line variants', () => {
 
 describe('titles and head links', () => {
     it('document.title uses the exact SSR format', () => {
-        expect(officeTitle('Chicago')).toBe('Chicago NWS Forecast in Plain English · Plaincast');
+        expect(officeTitle('Chicago', 'LOT')).toBe('Chicago NWS LOT Forecast Discussion · Plaincast');
         expect(ssrOfficeTitle).toBe(officeTitle); // one helper, shared
         expect(changelogTitle('Chicago')).toBe('Forecast Changelog · Chicago · Plaincast');
     });
     it('the baked office page carries the same title', async () => {
         const html = await read('docs/o/LOT/index.html');
-        expect(html).toContain(`<title>${officeTitle('Chicago')}</title>`);
+        expect(html).toContain(`<title>${officeTitle('Chicago', 'LOT')}</title>`);
     });
     it('canonical + feed hrefs', () => {
         expect(officeCanonical('LOT')).toBe('https://plaincast.live/o/LOT/');

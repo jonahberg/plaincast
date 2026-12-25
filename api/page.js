@@ -1,4 +1,4 @@
-// Vercel serverless function: the trust-anchor pages — /about, /contact, /privacy.
+// Vercel serverless function: the office directory and information pages.
 //
 // WHY THIS EXISTS: an agent deciding whether to recommend a site reads these
 // three URLs to check that a real, accountable thing is behind it. Plaincast
@@ -100,12 +100,13 @@ export default async function handler(req, res) {
         return sendError(res, 405, 'method_not_allowed', 'GET only', { allow: ['GET', 'HEAD'] });
     }
 
-    const slug = String(req.query?.slug || '').toLowerCase();
+    const key = String(req.query?.slug || '').toLowerCase();
+    const slug = key === 'o' ? 'o/' : key;
     // Own keys only: PAGES['constructor'] is Object.prototype's function
     // (truthy), which used to reach renderPage and 500.
     const page = Object.hasOwn(PAGES, slug) ? PAGES[slug] : undefined;
     if (!page) {
-        // Only the three rewrites in vercel.json reach here, so this is a
+        // Only the page rewrites in vercel.json reach here, so this is a
         // routing bug rather than a user-visible 404 — but never guess.
         const { default: notFound } = await import('./not-found.js');
         return notFound(req, res);

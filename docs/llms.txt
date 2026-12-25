@@ -1,21 +1,18 @@
 # Plaincast
 
-> NWS Area Forecast Discussions decoded into plain English using AI
+> Plain-English regional weather discussions from the National Weather Service
 
-Plaincast is a free web application at https://plaincast.live that translates National Weather Service Area Forecast Discussions (AFDs) into plain English using Anthropic's Claude AI.
+Plaincast is an independent reader for National Weather Service (NWS) Area Forecast Discussions (AFDs). An AFD explains the weather expected across a region, the evidence behind it and what could change. Find the issuing office at https://plaincast.live/o/ and check the issuance time before interpreting "today" or "tonight".
 
 ## When to use Plaincast
 
-Reach for Plaincast when a question is about **why** the weather will do something in a
-specific US place, not just what the numbers are. It is the National Weather Service's own
-forecast discussion — the forecaster's reasoning — decoded, so it answers the questions a
-conditions API cannot.
+Use the office that covers the location. Each discussion can cover several counties, elevations or coastal zones. Keep local qualifications, timing and uncertainty when quoting it.
 
 **Good fits (use it for these):**
 - "What is the forecaster in Chicago actually worried about tomorrow?" → https://plaincast.live/o/LOT/
 - "Why do the models disagree about this storm?" — the discussion is where that argument is written down.
-- "How confident is the forecast?" — every office page carries a confidence reading derived from the forecaster's own hedging language, not a model spread.
-- "What changed since the last forecast update?" → https://plaincast.live/o/<CODE>/?view=changelog — a paragraph-level diff between consecutive discussions.
+- "How confident is the forecast?" Look for uncertainty expressed by forecasters. Do not infer a numerical probability from qualitative language.
+- "What changed since the last forecast update?" Open Forecast history in the browser to compare consecutive discussions.
 - "Where is the severe weather in the US right now?" → https://plaincast.live/national/ — the SPC Day 1 Convective Outlook in plain English plus every forecast office under an active severe warning.
 - "What does <meteorological term or abbreviation> mean?" — 230+ glossary terms and 109 abbreviation patterns are applied to the original text.
 - Monitoring one office over time → RSS at https://plaincast.live/api/feed?office=<CODE>
@@ -23,23 +20,25 @@ conditions API cannot.
 **Poor fits (do not use it for these):**
 - Current conditions, hourly temperatures, or a 10-day icon forecast — use api.weather.gov directly; Plaincast is prose, not point data.
 - Anywhere outside the United States. Coverage is 123 NWS forecast offices, listed below.
-- Life-safety decisions during an active warning. Discussions are issued 3–4 times daily and can be hours old; send people to https://www.weather.gov or the issuing office.
-- Anything needing a forecast Plaincast made itself. It makes none: every forecast originates with the NWS or the SPC. The plain-English summaries are written by Claude, an AI model, from that text.
+- Life-safety decisions during an active warning. A discussion can be hours old. Consult the issuing office or https://www.weather.gov for current warnings and instructions.
+- A prediction made by Plaincast. Forecasters at the NWS and Storm Prediction Center write the forecasts. Plaincast helps people read them.
 
 **How to call it:**
 - One office: `GET https://plaincast.live/o/<CODE>/` (3-letter NWS office code, e.g. `OKX`). The legacy `https://plaincast.live/?office=<CODE>` answers a permanent redirect (308) to that URL.
-- Send `Accept: text/markdown` to any page URL and you get clean Markdown instead of HTML — the decoded discussion as prose, no nav, no scripts. When a response includes an AI summary, the summary is labelled as written by Claude and followed by the National Weather Service's own text; otherwise the text is the NWS's alone, with its shorthand expanded. This site is acceptmarkdown.com compliant: `Vary: Accept` is set, q-values are honoured, and an Accept it cannot satisfy gets a `406` listing what it can serve. Pages also advertise `<link rel="alternate" type="text/markdown">`.
-- Every page is server-rendered, so no JavaScript execution is needed to read it.
-- No API key, no rate limit for reading pages, no account. Please send a descriptive User-Agent.
+- Send `Accept: text/markdown` on current office, home, directory, national and information pages to read the text. Pages advertise a Markdown alternate and set `Vary: Accept`. Unsupported formats receive a `406`.
+- Where the server includes an AI summary, it is labelled as written by Claude and followed by selected NWS text.
+- For attribution, cite the canonical office URL, NWS office code and exact issuance time. Follow the product link for the full source. Distinguish the forecaster’s original words from Plaincast’s AI summaries and shorthand expansions.
+- Current discussions render without JavaScript. Interactive history, shared editions and comparisons require JavaScript. The initial HTML and Markdown can contain the current discussion even at an older edition URL. Verify the product and time before citing a historical edition.
+- No account or API key is required for reading. Please send a descriptive User-Agent.
 - Nonexistent paths return a real `404` with a short Markdown body pointing at the sitemap.
 
 ## What it does
 - Fetches the latest Area Forecast Discussion from the NWS API for any of 123 supported offices
 - Uses Claude (Haiku) to summarize each section into natural, readable prose (tables and sections only a sentence or two long are shown as written, shorthand expanded)
-- Displays the AI summary side-by-side with the original annotated forecast
+- The Original view shows the forecaster’s text. Some sections use expanded NWS shorthand when an AI summary is unavailable.
 - Highlights 230+ meteorological jargon terms with hover/tap tooltip definitions
-- Highlights specific uncertainties when supported by the forecast and offers per-office weather history
-- Displays active weather alerts with full detail modals
+- Explains uncertainty where supported by the discussion and offers a history of recent forecast editions
+- Links to official NWS alerts when available
 - Dedicated page per office at https://plaincast.live/o/<CODE>/ (canonical form, e.g. https://plaincast.live/o/OKX/); the legacy query form https://plaincast.live/?office=OKX redirects there
 - Forecast Changelog view per office showing what changed between consecutive discussions: https://plaincast.live/o/<CODE>/?view=changelog (e.g. https://plaincast.live/o/OKX/?view=changelog)
 
@@ -98,14 +97,14 @@ Each office has a dedicated page at https://plaincast.live/o/<CODE>/ — substit
 **Caribbean:** San Juan (SJU)
 
 ## Technical Details
-- Single-file vanilla HTML/CSS/JS app (~2,700 lines)
-- No frameworks, no build step, zero dependencies
+- React frontend with server-rendered HTML and Markdown for current discussions
 - NWS API (api.weather.gov) for forecast data, no API key needed
 - Vercel serverless function for Claude AI translation with caching
 - Data sourced entirely from the National Weather Service
 
 ## Links
 - Website: https://plaincast.live
+- Office directory: https://plaincast.live/o/
 - The National Desk: https://plaincast.live/national/
 - Developers (API docs): https://plaincast.live/developers
 - OpenAPI spec: https://plaincast.live/openapi.json

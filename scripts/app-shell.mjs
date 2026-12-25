@@ -16,6 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { homeSchemas } from '../shadcn/src/lib/home-schemas.js';
 import { OFFICE_NAMES } from '../docs/js/offices.js';
 import { OFFICE_GROUPS } from '../shadcn/src/lib/offices-groups.js';
 
@@ -65,13 +66,14 @@ export function injectOfficeIndex(html, codes = officeIndexCodes()) {
     return html.replace(whole, () => `${ulIndent}${open}\n${lis.join('\n')}\n${closeIndent}</ul>`);
 }
 
-// The office count in the homepage's structured data ("123 NWS forecast
-// offices") is a placeholder in shadcn/index.html, filled here from the
-// roster, so the published number cannot drift from the office list.
-export const OFFICE_COUNT_TOKEN = '__OFFICE_COUNT__';
-
-export function fillOfficeCount(html, n = Object.keys(OFFICE_NAMES).length) {
-    return html.split(OFFICE_COUNT_TOKEN).join(String(n));
+function injectSchemas(html) {
+    const marker = '<!--home-schemas-->';
+    if (!html.includes(marker)) throw new Error('app-shell: missing homepage structured data marker');
+    const scripts = homeSchemas(Object.keys(OFFICE_NAMES).length).map(data => {
+        const json = JSON.stringify(data, null, 4).replace(/</g, '\\u003c');
+        return `<script type="application/ld+json">\n    ${json.split('\n').join('\n    ')}\n    </script>`;
+    });
+    return html.replace(marker, () => scripts.join('\n    '));
 }
 
 export function buildAppShell(source = readFileSync(APP_SHELL_SOURCE, 'utf8')) {
@@ -81,7 +83,7 @@ export function buildAppShell(source = readFileSync(APP_SHELL_SOURCE, 'utf8')) {
     if (!source.includes(CSS_MARKER)) {
         throw new Error(`app-shell: css marker missing from shadcn/index.html (${CSS_MARKER})`);
     }
-    return injectOfficeIndex(fillOfficeCount(source
+    return injectOfficeIndex(injectSchemas(source
         .replace(CSS_MARKER, PROD_HEAD)
         .replace(DEV_SCRIPT, PROD_SCRIPT)));
 }

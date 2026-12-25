@@ -2,6 +2,8 @@ import { describe, it, expect } from 'bun:test';
 import handler, { renderPageHtml, loadShell, pageJsonLd } from '../api/page.js';
 import { PAGES, PAGE_SLUGS, pageTextLength, renderPageMarkdown } from '../api/_pages.js';
 import { VARY } from '../api/_negotiate.js';
+import { OFFICE_NAMES } from '../docs/js/offices.js';
+import { OFFICE_GROUPS } from '../shadcn/src/lib/offices-groups.js';
 
 function mockRes() {
     const res = { headers: {}, code: 200, body: null };
@@ -17,8 +19,8 @@ const get = (slug, accept) => ({
 });
 
 describe('trust anchor pages exist and are substantial', () => {
-    it('ships /about, /contact, /developers and /privacy', () => {
-        expect(PAGE_SLUGS.sort()).toEqual(['about', 'contact', 'developers', 'privacy']);
+    it('ships /about, /contact, /developers, /o/ and /privacy', () => {
+        expect([...PAGE_SLUGS].sort()).toEqual(['about', 'contact', 'developers', 'o/', 'privacy']);
     });
 
     // The audit bar: "at least 500 characters of content each". Measured on
@@ -59,6 +61,36 @@ describe('trust anchor pages exist and are substantial', () => {
     it('JSON-LD can never terminate the <script> element early', () => {
         expect(pageJsonLd(PAGES.about)).not.toMatch(/<\/script>[\s\S]*<\/script>/);
         expect(pageJsonLd({ ...PAGES.about, title: '</script><img src=x>' })).not.toContain('</script><img');
+    });
+});
+
+describe('regional forecast office directory', () => {
+    it('links every office once at its canonical URL in both representations', async () => {
+        const html = mockRes(), md = mockRes();
+        await handler(get('o/'), html);
+        await handler(get('o/', 'text/markdown'), md);
+        expect(html.code).toBe(200);
+        expect(md.code).toBe(200);
+        expect(html.body).toContain('<link rel="canonical" href="https://plaincast.live/o/">');
+        const codes = Object.keys(OFFICE_NAMES).sort();
+        expect(codes).toHaveLength(123);
+        const links = [...html.body.matchAll(/href="\/o\/([A-Z]{3})\/"/g)].map(m => m[1]);
+        const markdown = [...md.body.matchAll(/\]\(https:\/\/plaincast\.live\/o\/([A-Z]{3})\/\)/g)].map(m => m[1]);
+        expect(links.sort()).toEqual(codes);
+        expect(markdown.sort()).toEqual(codes);
+        for (const code of codes) {
+            expect(md.body).toContain(`[${OFFICE_NAMES[code]} (${code})](https://plaincast.live/o/${code}/)`);
+        }
+    });
+
+    it('offers native region jumps with named, focusable destinations', () => {
+        const html = renderPageHtml(loadShell(), PAGES['o/']);
+        const nav = html.match(/<nav aria-labelledby="regions">([\s\S]*?)<\/nav>/)[1];
+        const jumps = [...nav.matchAll(/href="#([\w-]+)"/g)].map(m => m[1]);
+        expect(jumps).toHaveLength(OFFICE_GROUPS.length);
+        expect(new Set(jumps).size).toBe(OFFICE_GROUPS.length);
+        for (const id of [...jumps, 'regions']) expect(html).toContain(`<h2 id="${id}" tabindex="-1">`);
+        expect(html).toContain('Alaska &amp; Pacific Islands');
     });
 });
 

@@ -57,8 +57,9 @@ describe('vercel.json routing invariants', () => {
 
     it('routes every trust page, with and without a trailing slash', () => {
         for (const slug of PAGE_SLUGS) {
-            expect(rewrites.find(r => r.source === `/${slug}`)?.destination).toBe(`/api/page?slug=${slug}`);
-            expect(rewrites.find(r => r.source === `/${slug}/`)?.destination).toBe(`/api/page?slug=${slug}`);
+            const base = '/' + slug.replace(/\/$/, '');
+            expect(rewrites.find(r => r.source === base)?.destination).toBe(`/api/page?slug=${slug}`);
+            expect(rewrites.find(r => r.source === base + '/')?.destination).toBe(`/api/page?slug=${slug}`);
         }
     });
 

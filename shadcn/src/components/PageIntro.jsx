@@ -231,13 +231,20 @@ export function PageIntro({
                 {issued && (
                     <span title={issued.ago}>
                         <span className="sr-only">Issued </span>
-                        <span className="hidden sm:inline">{issued.at}</span>
-                        <span className="sm:hidden">{issued.short}</span>
+                        <time dateTime={issued.iso}>
+                            <span className="hidden sm:inline">{issued.at}</span>
+                            <span className="sm:hidden">{issued.short}</span>
+                        </time>
                     </span>
                 )}
             </div>
             <div className="lead">
-                <h1>{brief?.headline || OFFICE_NAMES[office]}</h1>
+                <h1>
+                    {brief?.headline || OFFICE_NAMES[office]}
+                    <span className="sr-only">
+                        {brief?.headline ? ` — ${OFFICE_NAMES[office]}` : ''} NWS forecast ({office})
+                    </span>
+                </h1>
                 <div
                     data-slot="status-row"
                     className={cn('flex h-7 min-w-0 items-center gap-x-3 text-[13px] whitespace-nowrap text-muted-foreground', 'my-4 max-[359px]:gap-x-2')}

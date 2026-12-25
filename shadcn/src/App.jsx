@@ -10,7 +10,8 @@ import { primeIssuanceTranslations } from '@/lib/ai';
 import { bootFor, readBoot } from '@/lib/boot';
 import { ALERTS_KEY, alertStatusSummary, alertStatusVariants, withAlertsSection } from '@/lib/alert-status';
 import { currentRoute, officeUrl } from '@/lib/route';
-import { headFor, officeFeedHref } from '@/lib/seo';
+import { headFor } from '@/lib/seo';
+import { syncPageHead } from '@/lib/document-head';
 import { formatInZone, formatIssueTime, timeAgo } from '@/lib/format';
 import { onDemand, useOnDemand } from '@/lib/on-demand';
 import { productToState, productUrl, useForecast } from '@/hooks/useForecast';
@@ -147,22 +148,20 @@ export default function App() {
         document.getElementById('ssr-root')?.remove();
     }, []);
 
-    // Title + head links, in the SSR formats (lib/seo.js is shared with
-    // scripts/build-offices.mjs). On an office URL they name the office; at
-    // `/` (first load, or Back from an office page) they are the homepage's.
+    const ready = state.status === 'ready' && state.office === office;
+    const issuedIso = ready && Number.isFinite(state.issuedAt?.getTime()) ? state.issuedAt.toISOString() : null;
+    // The canonical page describes the current forecast, even on an archive
+    // or history URL. Never date it from an older or offline edition.
+    const modified = inChangelog || viewingHistorical || state.offline ? null : issuedIso;
+    const head = useMemo(
+        () => headFor({ office: fromUrl ? office : null, city: OFFICE_NAMES[office], changelog: inChangelog }),
+        [office, inChangelog, fromUrl]
+    );
     useEffect(() => {
-        const head = headFor({ office: fromUrl ? office : null, city: OFFICE_NAMES[office], changelog: inChangelog });
-        document.title = head.title;
-        const setAttr = (selector, attr, value) => {
-            document.head.querySelector(selector)?.setAttribute(attr, value);
-        };
-        setAttr('meta[property="og:title"]', 'content', head.title);
-        setAttr('meta[name="twitter:title"]', 'content', head.title);
-        setAttr('link[rel="canonical"]', 'href', head.canonical);
-        setAttr('meta[property="og:url"]', 'content', head.canonical);
-        setAttr('link[rel="alternate"][type="text/markdown"]', 'href', head.markdown);
-        setAttr('link[rel="alternate"][type="application/rss+xml"]', 'href', officeFeedHref(office));
-    }, [office, inChangelog, fromUrl]);
+        // An expired permalink can be removed by useForecast via replaceState.
+        const edition = !inChangelog && editionId ? currentRoute().edition : null;
+        syncPageHead(document, head, { office, edition, issuedIso: modified });
+    }, [head, office, editionId, inChangelog, modified]);
 
     // ─── Navigation (canonical /o/CODE/ URLs, ?edition= permalinks) ──
     const navigate = useCallback((code, targetEditionId = null, { push = true, view: nextView = null, atHome = false } = {}) => {
@@ -205,7 +204,6 @@ export default function App() {
     }, [navigate, office]);
 
     const tz = OFFICE_TIMEZONES[office];
-    const ready = state.status === 'ready' && state.office === office;
     const lastVisitId = useLastVisit(office, state.productId, editions, ready && !inChangelog && !viewingHistorical && !state.offline);
 
     // The parsed W/W/A section is only the coded list: live alerts replace it,
@@ -266,8 +264,8 @@ export default function App() {
     );
     const takeawayFromMessages = ready && state.sections.some(s => s.key === 'Messages');
 
-    const issued = ready && state.issuedAt
-        ? { at: formatIssueTime(state.issuedAt, tz), ago: timeAgo(state.issuedAt),
+    const issued = issuedIso
+        ? { iso: issuedIso, at: formatIssueTime(state.issuedAt, tz), ago: timeAgo(state.issuedAt),
             short: formatInZone(state.issuedAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: tz, timeZoneName: 'short' }) }
         : null;
 
@@ -368,7 +366,7 @@ export default function App() {
                     office={office}
                     shareUrl={shareUrl}
                     brief={brief}
-                    issuedAt={ready && Number.isFinite(state.issuedAt?.getTime()) ? state.issuedAt.toISOString() : null}
+                    issuedAt={issuedIso}
                     historyView={inChangelog}
                     changelogHref={changelogHref}
                     onOpenChangelog={openChangelog}
@@ -539,7 +537,7 @@ export default function App() {
                                             section={section}
                                             office={office}
                                             productId={state.productId}
-                                            issuanceTime={state.issuedAt?.toISOString()}
+                                            issuanceTime={issuedIso}
                                             aiEligible={section.key !== 'Active Alerts' && !state.offline && !untranslatable.has(section.key)}
                                             diff={diffs?.get(section.key) || null}
                                             sectionRef={setSectionRef(section.key)}

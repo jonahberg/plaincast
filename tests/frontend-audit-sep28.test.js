@@ -22,7 +22,7 @@ describe('head tags follow the route (Back to / restores the homepage)', () => {
 
     it('headFor(null office) is the homepage; an office gets its own', () => {
         expect(headFor({ office: null, city: 'Chicago' })).toEqual({ title: HOME_TITLE, canonical: HOME_CANONICAL, markdown: HOME_MARKDOWN_HREF });
-        expect(headFor({ office: 'LOT', city: 'Chicago' })).toEqual({ title: officeTitle('Chicago'), canonical: officeCanonical('LOT'), markdown: officeCanonical('LOT') });
+        expect(headFor({ office: 'LOT', city: 'Chicago' })).toEqual({ title: officeTitle('Chicago', 'LOT'), canonical: officeCanonical('LOT'), markdown: officeCanonical('LOT') });
         expect(headFor({ office: 'LOT', city: 'Chicago', changelog: true }).title).toBe(changelogTitle('Chicago'));
     });
 
