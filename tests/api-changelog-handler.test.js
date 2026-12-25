@@ -230,6 +230,7 @@ describe('GET /api/changelog', () => {
             { text: '', finishReason: 'content-filter' },
             { text: 'Heavy rain could', finishReason: 'length' },
             { text: 'UNKNOWN', finishReason: 'stop' },
+            { text: 'This is a long revision. '.repeat(8), finishReason: 'stop' },
             { text: 'The front could bring 6 inches of rain.', finishReason: 'stop' },
         ]) {
             const [item] = setScenario();
@@ -241,7 +242,7 @@ describe('GET /api/changelog', () => {
                 expect(res.body.cached).toBeUndefined();
             }
         }
-        expect(generateCalls).toBe(8);
+        expect(generateCalls).toBe(10);
     });
 
     it('returns null changelog when nothing changed (no AI call)', async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { sanitizeTranslation } from '../api/_translation-output.js';
 import { buildBoot } from '../api/_boot.js';
 import { editorialPrompt, editorialSections, readEditorialResult } from '../api/_editorial.js';
 import { briefHash } from '../api/_section-reuse.js';
@@ -89,4 +90,10 @@ describe('editorial model contract', () => {
         expect(briefHash(office, issuanceTime, narrative.slice(0, -1))).not.toBe(hash);
         expect(briefHash('LOT', issuanceTime, narrative)).not.toBe(hash);
     });
+});
+
+it('does not publish a pressure gradient as a wind speed', () => {
+    expect(sanitizeTranslation('Offshore winds of about **4 to 5 millibars** will develop.')).toBe('');
+    const valid = 'A pressure difference of 5 millibars will produce gusts of 25 mph.';
+    expect(sanitizeTranslation(valid)).toBe(valid);
 });
