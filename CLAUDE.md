@@ -122,7 +122,7 @@ The deployed service worker is shadcn/public/sw.js. Built assets are
 content-hashed and served `public, max-age=31536000, immutable`
 (vercel.json), so the worker serves `/assets/*` cache-first, and
 scripts/prepare-deploy.mjs writes the build's full asset list (entry, CSS,
-vendor and the four on-demand chunks) into dist/sw.js's `const ASSETS = [];`
+vendor and the on-demand chunks) into dist/sw.js's `const ASSETS = [];`
 line, so the worker precaches them all on install and its bytes change with
 every asset change (browsers pick up the new worker by themselves).
 Navigations stay network-first. Old builds' hashed files stay in the cache
@@ -130,15 +130,14 @@ Navigations stay network-first. Old builds' hashed files stay in the cache
 changes, so any PR that changes the frontend (shadcn/src, shadcn/index.html,
 or the docs/ statics copied into the deploy) MUST still bump its CACHE
 const: that is what sheds old entries (activate deletes every other cache).
-`/js/*` and `/styles.css` are not handled by the worker. The old rule (bump
-CACHE_NAME in docs/sw.js on docs/ changes) still applies while the legacy
-client stays committed. If a deployed page ever loads `/assets/app.js` (the
+`/js/*` and `/styles.css` are not handled by the worker. While the legacy
+client stays committed, also bump CACHE_NAME in docs/sw.js on docs/ changes. If a deployed page ever loads `/assets/app.js` (the
 placeholder; 404), the function bundle got the un-rewritten shell: revert
 the hashed-assets commit.
 
 ## Design System
-Always read DESIGN.md before making any visual or UI decisions. Since
-2026-09-25 the current system is shadcn/ui sitewide (Jonah's decision); the
-older "Dispatch" editorial system in DESIGN.md is archived.
+Always read DESIGN.md before making any visual or UI decisions. Its first
+section, "Current design", governs: shadcn/ui sitewide (Jonah's decision).
+Everything from "The Dispatch" down is archived; do not follow it.
 Do not deviate without explicit user approval.
 In QA mode, flag any code that doesn't match DESIGN.md.
