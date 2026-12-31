@@ -6,6 +6,7 @@ import { alertLinkName } from '@/lib/alert-status';
 import { OFFICES_WITHOUT_NORMAL, moonPhase } from '@/lib/almanac';
 import { daylightAt } from '@/lib/daylight';
 import { Horizon } from '@/components/Horizon';
+import { track, visibleReading } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -165,6 +166,14 @@ export function PageIntro({
     changelog, changelogPending = false, editions, currentEditionId, onSelectEdition, viewingHistorical,
     changelogHref, onOpenChangelog, onChangelogIntent, alertRow, onJumpToAlerts,
 }) {
+    const summary = useRef(null);
+    useEffect(() => {
+        if (!summary.current || !brief?.summary) return;
+        return visibleReading(document, () => {
+            track('forecast-brief', { office, source: brief.generated ? 'ai' : 'extract' });
+        }, summary.current, 3000);
+    }, [office, brief?.summary, brief?.generated]);
+
     const tz = OFFICE_TIMEZONES[office];
     const takeawayIsList = takeawayHTML.includes('class="takeaway-list"');
     const since = changelog && !viewingHistorical ? changelog : null;
@@ -254,7 +263,7 @@ export function PageIntro({
                     {status}
                 </div>
                 {brief ? (
-                    brief.summary && <p className="takeaway-lede">{brief.summary}</p>
+                    brief.summary && <p ref={summary} className="takeaway-lede">{brief.summary}</p>
                 ) : takeawayHTML && (
                     <div>
                         <p className="mb-2 text-sm font-medium text-muted-foreground">

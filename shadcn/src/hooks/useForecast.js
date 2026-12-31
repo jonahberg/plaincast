@@ -6,7 +6,7 @@ import { fetchEditionSnapshot } from '@/lib/ai';
 import { onDemand } from '@/lib/on-demand';
 import { currentRoute, officeUrl } from '@/lib/route';
 import {
-    dropExpiredAlerts, fetchAFDList, fetchAlerts, fetchChangelog, fetchConditions, fetchProduct, historyItems, isNewerEdition, verifiedChange,
+    dropExpiredAlerts, fetchAFDList, fetchAlerts, fetchChangelog, fetchConditions, fetchProduct, historyItems, isNewerEdition, officeEdition, verifiedChange,
 } from '@/lib/nws';
 import { loadLastEdition, saveLastEdition } from '@/lib/offline';
 import { track } from '@/lib/track';
@@ -221,10 +221,28 @@ export function useForecast({ initial, office, editionId, inChangelog, renderedR
             }
         } catch (e) {
             if (gen !== generation.current) return;
-            track('afd-fetch-fail', { office: code });
+            const backup = await officeEdition(code, targetEditionId);
+            if (gen !== generation.current) return;
+            const local = loadLastEdition(code);
+            const cached = !targetEditionId || local?.product?.id === targetEditionId ? local : null;
+            if (backup && !(Date.parse(cached?.product?.issuanceTime) > Date.parse(backup.issuanceTime))) {
+                const rawUrl = productUrl(backup.id);
+                const recovered = productToState(backup, { office: code, rawUrl, archived: Boolean(targetEditionId) });
+                if (recovered.status === 'ready') {
+                    setState(recovered);
+                    setEditions([{ id: backup.id, url: rawUrl, time: recovered.issuedAt }]);
+                    track('afd-recovered', { office: code, source: 'office_page' });
+                    if (!targetEditionId) {
+                        saveLastEdition(code, { product: backup, rawUrl });
+                        loadExtras(code, gen, backup, true);
+                    }
+                    announce(`Forecast for ${OFFICE_NAMES[code]} loaded`);
+                    return;
+                }
+            }
+            track('afd-fetch-fail', { office: code, fallback: cached?.product?.productText ? 'saved' : 'none' });
             // Offline / NWS outage: fall back to the last edition this browser
             // read for this office.
-            const cached = loadLastEdition(code);
             if (cached?.product?.productText) {
                 setState(productToState(cached.product, {
                     office: code,
@@ -275,7 +293,7 @@ export function useForecast({ initial, office, editionId, inChangelog, renderedR
             loadDiffs(gen, bootState.sections, list[1]);
         } catch (e) {
             if (gen !== generation.current) return;
-            track('afd-fetch-fail', { office: code });
+            track('afd-refresh-fail', { office: code, fallback: 'served' });
             // The served edition stays on screen. A newer edition this
             // browser saved earlier is offered through the banner ("Read it"
             // runs the normal load, whose offline fallback shows it).
