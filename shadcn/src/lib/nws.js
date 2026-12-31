@@ -24,6 +24,46 @@ export function isNewerEdition(item, id, issuedAt) {
         && Date.parse(item.issuanceTime) > issuedAt);
 }
 
+// One bounded same-origin fallback. Never substitute a different office or
+// treat the latest discussion as an explicitly requested historical edition.
+export async function officeEdition(office, edition = null) {
+    if (!/^[A-Z]{3}$/.test(office)) return null;
+    try {
+        const page = await fetch(`/o/${office}/`, {
+            headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(2500),
+        });
+        if (page.ok) {
+            const json = (await page.text()).match(/<script type="application\/json" id="plaincast-boot">([^<]+)<\/script>/)?.[1];
+            const boot = parseBoot(json);
+            if (boot?.office === office && (!edition || boot.product.id === edition)
+                && Number.isFinite(Date.parse(boot.product.issuanceTime))) return boot.product;
+        }
+    } catch { /* The caller can still use its local copy. */ }
+    return null;
+}
+
+// Retry only an interrupted or temporary read, once within the original
+// ten-second budget. Do not replay 4xx responses (including throttling).
+export async function forecastJSON(url, valid) {
+    const deadline = Date.now() + 10000;
+    for (let attempt = 0; ; attempt++) {
+        try {
+            const res = await fetch(url, {
+                headers: HEADERS,
+                signal: AbortSignal.timeout(Math.max(1, Math.min(6000, deadline - Date.now()))),
+            });
+            if (!res.ok) throw Object.assign(new Error(`NWS API error: ${res.status}`), { status: res.status });
+            const data = await res.json();
+            if (!valid(data)) throw new Error('Incomplete NWS response');
+            return data;
+        } catch (error) {
+            if (attempt || error?.status < 500 || error?.name === 'AbortError'
+                || globalThis.navigator?.onLine === false || Date.now() + 500 >= deadline) throw error;
+            await new Promise(resolve => setTimeout(resolve, 250));
+        }
+    }
+}
+
 async function reconcileList(office, graph) {
     const latest = graph[0];
     const stamp = Date.parse(latest?.issuanceTime);
@@ -36,16 +76,8 @@ async function reconcileList(office, graph) {
     if (embedded?.office === office) consider(embedded.product);
     if (afdListCache.office === office) consider(afdListCache.supplement);
     if (Date.now() - Date.parse(candidate.issuanceTime) > CHECK_AGE && /^[A-Z]{3}$/.test(office)) {
-        try {
-            const page = await fetch(`/o/${office}/`, {
-                headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(2500),
-            });
-            if (page.ok) {
-                const json = (await page.text()).match(/<script type="application\/json" id="plaincast-boot">([^<]+)<\/script>/)?.[1];
-                const boot = parseBoot(json);
-                if (boot?.office === office) consider(boot.product);
-            }
-        } catch { /* Keep the best available NWS result. */ }
+        const product = await officeEdition(office);
+        if (product) consider(product);
     }
     return candidate === latest ? null : candidate;
 }
@@ -55,12 +87,8 @@ export async function fetchAFDList(office, { force = false } = {}) {
         && Date.now() - afdListCache.time < 60 * 1000) {
         return afdListCache.graph;
     }
-    const res = await fetch(`https://api.weather.gov/products/types/AFD/locations/${office}`, {
-        headers: HEADERS,
-        signal: AbortSignal.timeout(10000),
-    });
-    if (!res.ok) throw new Error(`NWS API error: ${res.status} ${res.statusText}`);
-    const data = await res.json();
+    const data = await forecastJSON(`https://api.weather.gov/products/types/AFD/locations/${office}`,
+        value => Array.isArray(value?.['@graph']) && Boolean(value['@graph'][0]?.id));
     const list = Array.isArray(data?.['@graph']) ? data['@graph'] : [];
     const supplement = await reconcileList(office, list);
     const graph = supplement ? [supplement, ...list.filter(p => p.id !== supplement.id)] : list;
@@ -79,9 +107,7 @@ export function historyItems(graph, limit = 10) {
 export async function fetchProduct(url) {
     const product = afdListCache.supplement;
     if (product && url === `https://api.weather.gov/products/${product.id}`) return product;
-    const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(10000) });
-    if (!res.ok) throw new Error(`NWS API error: ${res.status} ${res.statusText}`);
-    return res.json();
+    return forecastJSON(url, value => typeof value?.productText === 'string' && value.productText.trim());
 }
 
 // True when an alert was issued by `office`. The WMO heading names the

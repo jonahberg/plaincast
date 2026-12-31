@@ -103,7 +103,8 @@ export const ForecastSection = memo(function ForecastSection({
             id={sectionDomId(section.key)}
             className="discussion-section border-t py-8 sm:py-10"
         >
-            <Tabs defaultValue="plain" className="gap-0">
+            <Tabs defaultValue="plain" className="gap-0" onValueChange={tab =>
+                track('forecast-section', { office, tab, format: tab === 'plain' && ai.html ? 'ai' : 'standard' })}>
                 <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                     {/* min-w-0 + wrap: at 320px a long title + "Updated" badge
                         must wrap, never push past the viewport. */}

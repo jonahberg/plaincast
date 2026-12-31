@@ -4,6 +4,7 @@ import { FileWarning, RefreshCw, WifiOff, X } from 'lucide-react';
 import { OFFICE_NAMES, OFFICE_TIMEZONES } from '@data/offices.js';
 import { isUntranslatable } from '@data/untranslatable.js';
 import { extractTakeaway, hasRealAlerts, reorderSections } from '@/lib/afd';
+import { track, visitDay, visibleReading } from '@/lib/track';
 import { useLastVisit } from '@/hooks/useLastVisit';
 import { useBrief } from '@/hooks/useBrief';
 import { primeIssuanceTranslations } from '@/lib/ai';
@@ -149,6 +150,22 @@ export default function App() {
     }, []);
 
     const ready = state.status === 'ready' && state.office === office;
+    const reading = ready && !inChangelog ? state.productId : null;
+    const lastReady = useRef(null);
+    useEffect(() => {
+        if (!reading) {
+            lastReady.current = null;
+            return;
+        }
+        if (lastReady.current !== state) {
+            lastReady.current = state;
+            track('forecast-ready', { office, source: state.offline ? 'saved' : state.archived ? 'archive' : 'current' });
+        }
+        return visibleReading(document, () => {
+            track('forecast-visible', { office });
+            visitDay();
+        });
+    }, [reading, office, state]);
     const issuedIso = ready && Number.isFinite(state.issuedAt?.getTime()) ? state.issuedAt.toISOString() : null;
     // The canonical page describes the current forecast, even on an archive
     // or history URL. Never date it from an older or offline edition.
@@ -175,16 +192,21 @@ export default function App() {
     }, []);
 
     // Switching office keeps the current view (the ledger stays the ledger).
-    const changeOffice = useCallback((code) => navigate(code, null, { view }), [navigate, view]);
+    const changeOffice = useCallback((code) => {
+        if (code !== office) track('forecast-action', { action: 'switch_office', office: code });
+        navigate(code, null, { view });
+    }, [navigate, view, office]);
     const openChangelog = useCallback((e) => {
         if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) return;
         e?.preventDefault();
+        track('forecast-action', { action: 'history', office });
         navigate(office, null, { view: 'changelog' });
     }, [navigate, office]);
     const leaveChangelog = useCallback((targetEditionId = null) => {
         navigate(office, targetEditionId);
     }, [navigate, office]);
     const selectEdition = useCallback((id) => {
+        track('forecast-action', { action: 'edition', office });
         navigate(office, id && id !== editions[0]?.id ? id : null);
     }, [navigate, office, editions]);
 

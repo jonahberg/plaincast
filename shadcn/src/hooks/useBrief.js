@@ -31,5 +31,5 @@ export function useBrief(office, state, boot, tz, excluded) {
             window.removeEventListener('scroll', reveal);
         };
     }, [canLoad, id, key, known, office]);
-    return useMemo(() => known || (state ? fallbackBrief(state.sections, tz) : null), [known, state, tz]);
+    return useMemo(() => known ? { ...known, generated: true } : (state ? fallbackBrief(state.sections, tz) : null), [known, state, tz]);
 }
